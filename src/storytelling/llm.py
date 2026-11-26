@@ -20,28 +20,10 @@ from tenacity import (
 )
 
 from .config import Settings
+from .mock import context_from_snapshot, mock_evaluation, mock_proposal, strip_fallback_tags
 from .state import EtcdStore
 
 log = logging.getLogger("storytelling.llm")
-
-ROLE_MOCK = {
-    "plot": (
-        "The path ahead forks. A delayed letter arrives, forcing the characters "
-        "to choose between the original plan and a riskier truth."
-    ),
-    "character": (
-        "Doubt settles in. A quiet habit , checking a worn compass , reveals "
-        "what the character will not yet say out loud."
-    ),
-    "dialogue": (
-        "\"We can still turn back,\" one says. \"Not after this,\" the other replies, "
-        "folding the letter before the wind can take it."
-    ),
-    "critic": (
-        "Tighten the last beat: show the choice through action rather than summary, "
-        "and keep the new constraint in view without restating it."
-    ),
-}
 
 
 def _is_rate_limited(exc: BaseException) -> bool:
@@ -119,20 +101,38 @@ class LLM:
                 raise RuntimeError(f"no client for backend={backend}")
         return self._client
 
-    def mock_text(self, role: str, kind: str, prompt: str) -> str:
-        base = ROLE_MOCK.get(role, ROLE_MOCK["plot"])
-        hint = ""
-        if "constraint" in prompt.lower() or "goal" in prompt.lower():
-            hint = " The turn also nods to the latest user constraint."
+    def mock_text(self, role: str, kind: str, prompt: str, snapshot: dict | None = None, proposal: dict | None = None) -> str:
+        ctx = context_from_snapshot(snapshot)
         if kind == "evaluate":
-            return f"Coherent and on-role. {base[:80]}"
-        return f"{base}{hint}"
+            return mock_evaluation(role, proposal or {}, ctx)
+        if role == "critic":
+            # The critic does not write story turns; this is review-only wording.
+            goals = ctx.get("goals") or "the current brief"
+            return (
+                f"ANALYSIS:\nThe writing roles should stay on the brief: {goals}.\n"
+                f"PROPOSAL:\nReview only. This line is not for the story log."
+            )
+        analysis, content = mock_proposal(role, ctx)
+        return f"ANALYSIS:\n{analysis}\nPROPOSAL:\n{content}"
 
-    async def generate(self, *, role: str, kind: str, prompt: str, use_llm: bool) -> tuple[str, bool]:
-        """Return (text, used_llm). Falls back to mock if capped or on error."""
+    async def generate(
+        self,
+        *,
+        role: str,
+        kind: str,
+        prompt: str,
+        use_llm: bool,
+        snapshot: dict | None = None,
+        proposal: dict | None = None,
+    ) -> tuple[str, bool]:
+        """Return (text, used_llm). Falls back to mock if capped or on error.
+
+        Fallback reasons are logged and counted on /api/status. They are never
+        appended to the story text itself.
+        """
         backend = self._backend()
         if not use_llm or backend == "mock":
-            return self.mock_text(role, kind, prompt), False
+            return self.mock_text(role, kind, prompt, snapshot, proposal), False
 
         stats, allowed = await asyncio.to_thread(self.store.llm_slot_available, self.settings.llm_daily_cap)
         if not allowed:
@@ -142,7 +142,7 @@ class LLM:
                 fallback=True,
                 error="daily success cap reached",
             )
-            return self.mock_text(role, kind, prompt) + " [daily cap; mock fallback]", False
+            return self.mock_text(role, kind, prompt, snapshot, proposal), False
 
         try:
             await asyncio.to_thread(self.store.acquire_llm_rpm, self.settings.llm_rpm)
@@ -154,7 +154,7 @@ class LLM:
                 fallback=True,
                 error=_safe_error(exc),
             )
-            return self.mock_text(role, kind, prompt) + " [rpm cap; mock fallback]", False
+            return self.mock_text(role, kind, prompt, snapshot, proposal), False
 
         await asyncio.to_thread(self.store.record_llm_event, attempt=True)
 
@@ -169,7 +169,7 @@ class LLM:
                 kind,
                 count.get("successes"),
             )
-            return text, True
+            return strip_fallback_tags(text), True
         except Exception as exc:  # noqa: BLE001
             rate_limited = _is_rate_limited(exc)
             if isinstance(exc, RetryError):
@@ -184,7 +184,7 @@ class LLM:
                 rate_limited=rate_limited,
                 error=err,
             )
-            return self.mock_text(role, kind, prompt) + " [llm error; mock fallback]", False
+            return self.mock_text(role, kind, prompt, snapshot, proposal), False
 
     def _call_with_retry(self, prompt: str) -> str:
         @retry(

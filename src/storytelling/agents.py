@@ -1,8 +1,9 @@
 """Role-specialised agents that propose and peer-evaluate story turns.
 
 Each process has AGENT_ROLE in {plot, character, dialogue, critic}.
-Scaled replicas of the same role share a NATS queue group, so extra
-pods auto-join and share work without a central registry (they also
+Plot, character and dialogue propose story text. The critic only reviews
+and votes. Scaled replicas of the same role share a NATS queue group, so
+extra pods auto-join and share work without a central registry (they also
 write an etcd heartbeat so the UI can show who is alive and on which
 node).
 """
@@ -17,6 +18,7 @@ import uuid
 from .bus import NatsBus
 from .config import Settings
 from .llm import LLM
+from .mock import strip_fallback_tags
 from .models import Evaluation, Proposal
 from .state import EtcdStore
 
@@ -26,7 +28,7 @@ ROLE_INSTRUCTIONS = {
     "plot": "You are the plot agent. Advance the story: cause and effect, stakes, and the next turning point. Do not write long dialogue.",
     "character": "You are the character agent. Deepen motivation, relationships, and interior change. Keep plot movement modest.",
     "dialogue": "You are the dialogue agent. Write a short scene of spoken exchange that reveals character and moves the moment forward.",
-    "critic": "You are the critic/refiner. Propose a tighter rewrite of the latest direction: fix incoherence, cliché, or constraint drift. Be concrete.",
+    "critic": "You are the critic. You do not write story turns. Review the proposals for coherence, constraint fit and quality, score them, and give short feedback the writing agents can use on the next turn.",
 }
 
 
@@ -44,6 +46,7 @@ def _story_brief(snapshot: dict) -> str:
         f"Tone: {constraints.get('tone') or '(none)'}\n"
         f"Banned: {constraints.get('banned') or '(none)'}\n"
         f"Notes: {constraints.get('notes') or '(none)'}\n"
+        f"Critic notes from the last turn: {meta.get('critic_feedback') or '(none)'}\n"
         f"Turn: {meta.get('turn_count', 0)}\n\n"
         f"Story so far:\n{narrative}\n"
     )
@@ -61,11 +64,12 @@ class AgentRuntime:
     async def start(self) -> None:
         self._lease = await asyncio.to_thread(self.store.grant_lease, 15)
         await self._heartbeat()
-        await self.bus.subscribe(
-            f"tasks.propose.{self.role}",
-            self._on_propose,
-            queue=f"agents-{self.role}",
-        )
+        if self.role != "critic":
+            await self.bus.subscribe(
+                f"tasks.propose.{self.role}",
+                self._on_propose,
+                queue=f"agents-{self.role}",
+            )
         await self.bus.subscribe(
             f"tasks.evaluate.{self.role}",
             self._on_evaluate,
@@ -106,7 +110,8 @@ class AgentRuntime:
         if snap is None:
             log.warning("propose skipped; story %s missing", story_id)
             return
-        brief = _story_brief(json.loads(snap.model_dump_json()))
+        snap_dict = json.loads(snap.model_dump_json())
+        brief = _story_brief(snap_dict)
         prompt = (
             f"{ROLE_INSTRUCTIONS[self.role]}\n\n"
             f"{brief}\n"
@@ -115,8 +120,10 @@ class AgentRuntime:
             "Then propose the next short passage (80-160 words). "
             "Format exactly as:\nANALYSIS:\n...\nPROPOSAL:\n...\n"
         )
-        text, used = await self.llm.generate(role=self.role, kind="propose", prompt=prompt, use_llm=use_llm)
-        analysis, content = _split_analysis(text)
+        text, used = await self.llm.generate(role=self.role, kind="propose", prompt=prompt, use_llm=use_llm, snapshot=snap_dict)
+        analysis, content = _split_analysis(text, self.role)
+        content = strip_fallback_tags(content)
+        analysis = strip_fallback_tags(analysis)
         proposal = Proposal(
             proposal_id=str(uuid.uuid4())[:8],
             request_id=request_id,
@@ -138,7 +145,8 @@ class AgentRuntime:
         use_llm = bool(task.get("use_llm"))
         proposals = task.get("proposals") or []
         snap = await asyncio.to_thread(self.store.snapshot, story_id)
-        brief = _story_brief(json.loads(snap.model_dump_json())) if snap else ""
+        snap_dict = json.loads(snap.model_dump_json()) if snap else {}
+        brief = _story_brief(snap_dict) if snap else ""
         for p in proposals:
             if p.get("author_pod") == self.settings.pod_name:
                 # Still evaluate own work, but note it; peer review includes self-score at lower weight later.
@@ -150,7 +158,7 @@ class AgentRuntime:
                 f"Proposal:\n{p.get('content')}\n\n"
                 "Reply as:\nSCORE: <0-10>\nVETO: <yes/no>\nRATIONALE: <one or two sentences>\n"
             )
-            text, _used = await self.llm.generate(role=self.role, kind="evaluate", prompt=prompt, use_llm=use_llm)
+            text, _used = await self.llm.generate(role=self.role, kind="evaluate", prompt=prompt, use_llm=use_llm, snapshot=snap_dict, proposal=p)
             score, veto, rationale = _parse_eval(text, p, self.role)
             ev = Evaluation(
                 request_id=request_id,
@@ -165,15 +173,24 @@ class AgentRuntime:
             await self.bus.publish_evaluation(ev)
 
 
-def _split_analysis(text: str) -> tuple[str, str]:
+def _default_analysis(role: str) -> str:
+    return {
+        "plot": "The plot needed a clear next step that still fitted the brief.",
+        "character": "I wanted to show how someone in the group felt about what just happened.",
+        "dialogue": "A short conversation felt like the clearest way to move the scene on.",
+        "critic": "This is a review of the writing proposals, not a story turn.",
+    }.get(role, "I looked at the brief and the last passage before writing.")
+
+
+def _split_analysis(text: str, role: str = "plot") -> tuple[str, str]:
     upper = text
     if "PROPOSAL:" in upper:
         pre, _, post = upper.partition("PROPOSAL:")
         analysis = pre.replace("ANALYSIS:", "").strip()
-        return analysis or "Role analysis complete.", post.strip() or text.strip()
+        return analysis or _default_analysis(role), post.strip() or text.strip()
     if "ANALYSIS:" in upper:
         return upper.split("ANALYSIS:", 1)[-1].strip(), text.strip()
-    return "Role analysis complete.", text.strip()
+    return _default_analysis(role), text.strip()
 
 
 def _parse_eval(text: str, proposal: dict, role: str) -> tuple[float, bool, str]:
@@ -192,11 +209,4 @@ def _parse_eval(text: str, proposal: dict, role: str) -> tuple[float, bool, str]
             veto = line_s.split(":", 1)[1].strip().lower().startswith("y")
         elif line_s.upper().startswith("RATIONALE:"):
             rationale = line_s.split(":", 1)[1].strip()
-    # Mock path: deterministic, slightly prefer on-role proposals so the loop is stable.
-    if "Coherent and on-role" in text:
-        score = 8.0 if proposal.get("role") == role or role == "critic" else 7.2
-        if role == "critic" and proposal.get("role") == "critic":
-            score = 7.4
-        veto = False
-        rationale = text.strip()[:400]
     return score, veto, rationale
