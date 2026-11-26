@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Shared Ledger — multi-agent stories</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <p class="mark">Shared Ledger</p>
+      <p class="tag">A private-cloud story, written by four agents and one elected orchestrator.</p>
+      <nav id="story-list" class="story-list"></nav>
+      <button type="button" class="text-btn" id="new-story-btn">New story</button>
+      <dl class="status" id="cluster-status">
+        <div><dt>Leader</dt><dd id="st-leader">…</dd></div>
+        <div><dt>Agents</dt><dd id="st-agents">…</dd></div>
+        <div><dt>Gemini today</dt><dd id="st-llm">…</dd></div>
+      </dl>
+    </aside>
+    <main>
+      <header class="top">
+        <div>
+          <h1 id="story-title">Start a story</h1>
+          <p class="meta" id="story-meta">The ledger is empty until you give it a premise.</p>
+        </div>
+        <div class="actions">
+          <label class="toggle">
+            <input type="checkbox" id="use-llm" />
+            Use Gemini
+          </label>
+          <button type="button" id="next-turn" disabled>Write next turn</button>
+        </div>
+      </header>
+      <section id="composer" class="composer">
+        <label>Title
+          <input id="c-title" placeholder="The letter that arrived late" />
+        </label>
+        <label>Premise
+          <textarea id="c-premise" rows="4" placeholder="Two surveyors map a coastline that will not stay still…"></textarea>
+        </label>
+        <div class="grid">
+          <label>Goals
+            <input id="c-goals" placeholder="Keep the ending hopeful" />
+          </label>
+          <label>Style
+            <input id="c-style" placeholder="Quiet literary realism" />
+          </label>
+          <label>Tone
+            <input id="c-tone" placeholder="Wry, unhurried" />
+          </label>
+          <label>Do not include
+            <input id="c-banned" placeholder="Graphic violence" />
+          </label>
+        </div>
+        <button type="button" id="create-btn">Open the ledger</button>
+      </section>
+      <section id="workspace" class="workspace hidden">
+        <form id="constraints-form" class="constraints">
+          <h2>Live constraints</h2>
+          <p>Agents re-read these on every turn, so you can change course mid-story.</p>
+          <div class="grid">
+            <label>Goals <input name="goals" /></label>
+            <label>Style <input name="style" /></label>
+            <label>Tone <input name="tone" /></label>
+            <label>Do not include <input name="banned" /></label>
+          </div>
+          <label>Notes <input name="notes" /></label>
+          <button type="submit">Update constraints</button>
+        </form>
+        <ol id="entries" class="entries"></ol>
+        <p id="live-note" class="live-note"></p>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
