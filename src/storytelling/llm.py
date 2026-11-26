@@ -1,15 +1,23 @@
-"""Vertex AI Gemini client with a mock mode and hard caps.
+"""Gemini client (AI Studio or Vertex) with a mock mode and hard caps.
 
-Real calls only happen when a turn sets use_llm=true, MOCK_LLM is not
-forced, and the shared etcd daily counter is under LLM_DAILY_CAP.
-Per-minute rate limiting is local to the process (agents are few).
+Real calls only happen when a turn sets use_llm=true, the backend is not
+mock, MOCK_LLM is not forced, and today's successful-call counter is under
+LLM_DAILY_CAP. RPM limiting is cluster-wide via etcd so four agent pods
+cannot together exceed the free-tier rate.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import time
+
+from tenacity import (
+    retry,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential,
+    RetryError,
+)
 
 from .config import Settings
 from .state import EtcdStore
@@ -36,37 +44,79 @@ ROLE_MOCK = {
 }
 
 
-class RateLimiter:
-    def __init__(self, rpm: int):
-        self.min_interval = 60.0 / max(rpm, 1)
-        self._lock = asyncio.Lock()
-        self._last = 0.0
+def _is_rate_limited(exc: BaseException) -> bool:
+    code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if code == 429:
+        return True
+    text = str(exc).upper()
+    return "429" in text or "RESOURCE_EXHAUSTED" in text or "TOO MANY REQUESTS" in text
 
-    async def acquire(self) -> None:
-        async with self._lock:
-            now = time.monotonic()
-            wait = self.min_interval - (now - self._last)
-            if wait > 0:
-                await asyncio.sleep(wait)
-            self._last = time.monotonic()
+
+def _is_retryable(exc: BaseException) -> bool:
+    code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if code in {429, 503, 500}:
+        return True
+    text = str(exc).upper()
+    return any(
+        token in text
+        for token in (
+            "429",
+            "503",
+            "RESOURCE_EXHAUSTED",
+            "UNAVAILABLE",
+            "HIGH DEMAND",
+            "TOO MANY REQUESTS",
+        )
+    )
+
+
+def _safe_error(exc: BaseException) -> str:
+    """Short error string with no credentials."""
+    text = f"{type(exc).__name__}: {exc}"
+    # Belt and braces: never keep query-string key parameters if a URL leaked.
+    if "key=" in text.lower():
+        parts = []
+        for chunk in text.split("&"):
+            if "key=" in chunk.lower():
+                continue
+            parts.append(chunk)
+        text = "&".join(parts)
+    return text[:240]
 
 
 class LLM:
     def __init__(self, settings: Settings, store: EtcdStore):
         self.settings = settings
         self.store = store
-        self.limiter = RateLimiter(settings.llm_rpm)
         self._client = None
 
-    def _vertex_client(self):
+    def _backend(self) -> str:
+        if self.settings.mock_llm:
+            return "mock"
+        return self.settings.llm_backend
+
+    def _model_name(self) -> str:
+        if self._backend() == "vertex":
+            return self.settings.vertex_model
+        return self.settings.llm_model
+
+    def _client_for(self):
         if self._client is None:
             from google import genai
 
-            self._client = genai.Client(
-                vertexai=True,
-                project=self.settings.project_id,
-                location=self.settings.vertex_location,
-            )
+            backend = self._backend()
+            if backend == "aistudio":
+                if not self.settings.gemini_api_key:
+                    raise RuntimeError("GEMINI_API_KEY is not set")
+                self._client = genai.Client(api_key=self.settings.gemini_api_key)
+            elif backend == "vertex":
+                self._client = genai.Client(
+                    vertexai=True,
+                    project=self.settings.project_id,
+                    location=self.settings.vertex_location,
+                )
+            else:
+                raise RuntimeError(f"no client for backend={backend}")
         return self._client
 
     def mock_text(self, role: str, kind: str, prompt: str) -> str:
@@ -80,29 +130,80 @@ class LLM:
 
     async def generate(self, *, role: str, kind: str, prompt: str, use_llm: bool) -> tuple[str, bool]:
         """Return (text, used_llm). Falls back to mock if capped or on error."""
-        if not use_llm or self.settings.mock_llm:
+        backend = self._backend()
+        if not use_llm or backend == "mock":
             return self.mock_text(role, kind, prompt), False
 
-        count, allowed = await asyncio.to_thread(self.store.increment_llm_daily, self.settings.llm_daily_cap)
+        stats, allowed = await asyncio.to_thread(self.store.llm_slot_available, self.settings.llm_daily_cap)
         if not allowed:
-            log.warning("daily Vertex cap reached (%s); using mock", count)
+            log.warning("daily LLM success cap reached (%s); using mock", stats.get("successes"))
+            await asyncio.to_thread(
+                self.store.record_llm_event,
+                fallback=True,
+                error="daily success cap reached",
+            )
             return self.mock_text(role, kind, prompt) + " [daily cap; mock fallback]", False
 
-        await self.limiter.acquire()
         try:
-            text = await asyncio.to_thread(self._call_vertex, prompt)
-            log.info("vertex ok role=%s kind=%s daily=%s", role, kind, count)
-            return text, True
-        except Exception:
-            log.exception("vertex generate failed; falling back to mock")
-            return self.mock_text(role, kind, prompt) + " [vertex error; mock fallback]", False
+            await asyncio.to_thread(self.store.acquire_llm_rpm, self.settings.llm_rpm)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("rpm wait failed: %s; using mock", _safe_error(exc))
+            await asyncio.to_thread(
+                self.store.record_llm_event,
+                attempt=True,
+                fallback=True,
+                error=_safe_error(exc),
+            )
+            return self.mock_text(role, kind, prompt) + " [rpm cap; mock fallback]", False
 
-    def _call_vertex(self, prompt: str) -> str:
-        client = self._vertex_client()
+        await asyncio.to_thread(self.store.record_llm_event, attempt=True)
+
+        try:
+            text = await asyncio.to_thread(self._call_with_retry, prompt)
+            count = await asyncio.to_thread(self.store.record_llm_event, success=True)
+            log.info(
+                "llm ok backend=%s model=%s role=%s kind=%s daily_successes=%s",
+                backend,
+                self._model_name(),
+                role,
+                kind,
+                count.get("successes"),
+            )
+            return text, True
+        except Exception as exc:  # noqa: BLE001
+            rate_limited = _is_rate_limited(exc)
+            if isinstance(exc, RetryError):
+                inner = exc.last_attempt.exception() if exc.last_attempt else exc
+                rate_limited = rate_limited or _is_rate_limited(inner or exc)
+                exc = inner or exc
+            err = _safe_error(exc)
+            log.warning("llm generate failed; falling back to mock: %s", err)
+            await asyncio.to_thread(
+                self.store.record_llm_event,
+                fallback=True,
+                rate_limited=rate_limited,
+                error=err,
+            )
+            return self.mock_text(role, kind, prompt) + " [llm error; mock fallback]", False
+
+    def _call_with_retry(self, prompt: str) -> str:
+        @retry(
+            wait=wait_exponential(multiplier=1, min=2, max=20),
+            stop=stop_after_attempt(4),
+            retry=retry_if_exception(_is_retryable),
+            reraise=True,
+        )
+        def _once() -> str:
+            return self._call_model(prompt)
+
+        return _once()
+
+    def _call_model(self, prompt: str) -> str:
+        client = self._client_for()
         from google.genai import types
 
         response = client.models.generate_content(
-            model=self.settings.vertex_model,
+            model=self._model_name(),
             contents=prompt,
             config=types.GenerateContentConfig(
                 max_output_tokens=self.settings.max_output_tokens,

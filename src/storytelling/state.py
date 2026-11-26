@@ -225,35 +225,144 @@ class EtcdStore:
     def grant_lease(self, ttl: int):
         return self._call(self.client.lease, ttl)
 
-    def increment_llm_daily(self, cap: int) -> tuple[int, bool]:
-        """Increment today's Vertex call counter. Returns (count, allowed)."""
+    def _llm_day_key(self) -> str:
         day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        key = f"{LLM_DAY_PREFIX}{day}"
-        client = self.client
-        raw, _ = self._call(client.get, key)
-        current = int(raw.decode()) if raw else 0
-        if current >= cap:
-            return current, False
-        nxt = current + 1
-        ok, _ = self._call(
-            client.transaction,
-            compare=([client.transactions.value(key) == raw] if raw is not None else [client.transactions.create(key) == 0]),
-            success=[client.transactions.put(key, str(nxt))],
-            failure=[],
-        )
-        if not ok:
-            # Another pod incremented first; retry once.
-            time.sleep(0.05)
-            raw, _ = self._call(client.get, key)
-            current = int(raw.decode()) if raw else 0
-            if current >= cap:
-                return current, False
-            nxt = current + 1
-            self._call(client.put, key, str(nxt))
-            return nxt, True
-        return nxt, True
+        return f"{LLM_DAY_PREFIX}{day}"
+
+    def _blank_llm_stats(self) -> dict[str, Any]:
+        return {
+            "attempts": 0,
+            "successes": 0,
+            "fallbacks": 0,
+            "rate_limited": 0,
+            "last_error": "",
+        }
+
+    def _parse_llm_stats(self, raw: bytes | None) -> dict[str, Any]:
+        stats = self._blank_llm_stats()
+        if not raw:
+            return stats
+        text = raw.decode()
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            try:
+                stats["successes"] = int(text)
+                stats["attempts"] = stats["successes"]
+            except ValueError:
+                pass
+            return stats
+        if isinstance(data, int):
+            stats["successes"] = data
+            stats["attempts"] = data
+            return stats
+        if isinstance(data, dict):
+            for key in ("attempts", "successes", "fallbacks", "rate_limited"):
+                try:
+                    stats[key] = int(data.get(key, 0) or 0)
+                except (TypeError, ValueError):
+                    pass
+            err = data.get("last_error") or ""
+            stats["last_error"] = str(err)[:240]
+        return stats
+
+    def llm_stats(self) -> dict[str, Any]:
+        raw, _ = self._call(self.client.get, self._llm_day_key())
+        return self._parse_llm_stats(raw)
 
     def llm_daily_count(self) -> int:
-        day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        raw, _ = self._call(self.client.get, f"{LLM_DAY_PREFIX}{day}")
-        return int(raw.decode()) if raw else 0
+        """Successful LLM calls today (the cap is applied to this number)."""
+        return int(self.llm_stats().get("successes") or 0)
+
+    def llm_slot_available(self, cap: int) -> tuple[dict[str, Any], bool]:
+        stats = self.llm_stats()
+        return stats, stats["successes"] < cap
+
+    def record_llm_event(
+        self,
+        *,
+        attempt: bool = False,
+        success: bool = False,
+        fallback: bool = False,
+        rate_limited: bool = False,
+        error: str | None = None,
+    ) -> dict[str, Any]:
+        """Update today's LLM counters. Successes are incremented only here, after a real call works."""
+        key = self._llm_day_key()
+        client = self.client
+        last: dict[str, Any] = self._blank_llm_stats()
+        for _ in range(6):
+            raw, _ = self._call(client.get, key)
+            stats = self._parse_llm_stats(raw)
+            if attempt:
+                stats["attempts"] += 1
+            if success:
+                stats["successes"] += 1
+            if fallback:
+                stats["fallbacks"] += 1
+            if rate_limited:
+                stats["rate_limited"] += 1
+            if error is not None:
+                stats["last_error"] = str(error)[:240]
+            payload = json.dumps(stats)
+            ok, _ = self._call(
+                client.transaction,
+                compare=(
+                    [client.transactions.value(key) == raw]
+                    if raw is not None
+                    else [client.transactions.create(key) == 0]
+                ),
+                success=[client.transactions.put(key, payload)],
+                failure=[],
+            )
+            if ok:
+                return stats
+            time.sleep(0.05)
+            last = stats
+        # Last-resort put if CAS kept colliding.
+        self._call(client.put, key, json.dumps(last))
+        return last
+
+    def acquire_llm_rpm(self, rpm: int, timeout_s: float = 70.0) -> None:
+        """Cluster-wide per-minute limiter so four agents stay under the free-tier RPM."""
+        rpm = max(int(rpm), 1)
+        deadline = time.time() + timeout_s
+        client = self.client
+        while time.time() < deadline:
+            minute = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
+            key = f"/llm/rpm/{minute}"
+            raw, _ = self._call(client.get, key)
+            current = int(raw.decode()) if raw else 0
+            if current >= rpm:
+                # Sleep into the next UTC minute, with a small cushion.
+                now = datetime.now(timezone.utc)
+                wait = max(0.2, 60.0 - now.second - now.microsecond / 1_000_000 + 0.15)
+                time.sleep(min(wait, max(0.0, deadline - time.time())))
+                continue
+            nxt = current + 1
+            ok, _ = self._call(
+                client.transaction,
+                compare=(
+                    [client.transactions.value(key) == raw]
+                    if raw is not None
+                    else [client.transactions.create(key) == 0]
+                ),
+                success=[client.transactions.put(key, str(nxt))],
+                failure=[],
+            )
+            if ok:
+                return
+            time.sleep(0.05)
+        raise TimeoutError(f"cluster LLM RPM cap ({rpm}) not acquired in time")
+
+    def increment_llm_daily(self, cap: int) -> tuple[int, bool]:
+        """Deprecated: kept for callers that still expect a pre-increment.
+
+        The live path uses llm_slot_available + record_llm_event(success=True)
+        so failed calls do not consume the daily cap.
+        """
+        stats, allowed = self.llm_slot_available(cap)
+        if not allowed:
+            return stats["successes"], False
+        updated = self.record_llm_event(attempt=True, success=True)
+        return updated["successes"], True

@@ -39,6 +39,15 @@ LangChain, LangGraph, CrewAI, AutoGen, Semantic Kernel, LlamaIndex, or
 similar agent frameworks. FastAPI, etcd, NATS and the Vertex AI / Gemini
 SDK are infrastructure and LLM client libraries, not agent frameworks.
 
+
+**Story text: Google AI Studio (Gemini API) rather than Vertex AI, for this credit-funded project.**
+Vertex AI rejected calls with a billing-eligibility error. The agents now default to
+`LLM_BACKEND=aistudio` and `gemini-flash-lite-latest` (the latest Flash-Lite model
+the free-tier key could actually call; full Flash models were listed but returned
+503 high demand). The key is a Kubernetes Secret, not a file in the repo. Vertex
+remains a switch (`LLM_BACKEND=vertex`). Call caps count only successful generations;
+429s are retried with backoff, and mock text is used only after a failed call.
+
 ## Technology choices versus alternatives
 
 **Container orchestration: GKE vs docker-compose on VMs vs Cloud Run vs Autopilot.**

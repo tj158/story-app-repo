@@ -6,6 +6,14 @@ NS=storytelling
 export KUBECONFIG="${KUBECONFIG:-/workspace/gke-storytelling/.secrets/kubeconfig-connect}"
 
 kubectl apply -f /workspace/gke-storytelling/k8s/namespace.yaml
+
+# API key is provided at deploy time; it is never written into the repo.
+if [[ -n "${GEMINI_API_KEY:-}" ]]; then
+  kubectl -n "$NS" create secret generic gemini-api-key \
+    --from-literal=GEMINI_API_KEY="$GEMINI_API_KEY" \
+    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+fi
+
 kubectl apply -k "$ROOT/k8s"
 
 echo "Waiting for etcd (3 ready pods)..."

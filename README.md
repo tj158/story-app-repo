@@ -7,6 +7,7 @@ through an elected orchestrator. The story is a versioned log in etcd
 Users hit one LoadBalancer URL.
 
 The propose / evaluate / commit loop is our own code. It does not use LangChain, LangGraph, CrewAI, AutoGen, or other agent frameworks.
+Story text comes from the free-tier Gemini API via Google AI Studio (`LLM_BACKEND=aistudio`, model `gemini-flash-lite-latest`) when a turn sets `use_llm=true`. The API key is a Kubernetes Secret (`gemini-api-key`), never committed. Vertex AI remains an option (`LLM_BACKEND=vertex`). If the model call fails, agents fall back to mock text and `/api/status` records it.
 
 The individual assignment report must be in your own words. Read
 `DESIGN-NOTES.md` as a study aid, then write from memory.
@@ -29,7 +30,7 @@ Default shape inside namespace `storytelling`:
 
 - The cluster from the parent folder is up, with Connect Gateway kubeconfig.
 - `course-work-account` can push to Artifact Registry (already used to
-  publish `app:v1`, `etcd:v3.5.21`, `nats:2.11.3-alpine`).
+  publish `app:v2`, `etcd:v3.5.21`, `nats:2.11.3-alpine`).
 - Images live at `europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/`.
 
 ```bash
@@ -51,8 +52,8 @@ cd /workspace/gke-storytelling/app
 # docker login to Artifact Registry (token never printed)
 gcloud auth print-access-token | sudo docker login -u oauth2accesstoken \
   --password-stdin https://europe-west2-docker.pkg.dev
-sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v1 .
-sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v1
+sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v2 .
+sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v2
 # After a new tag, roll the workloads:
 kubectl -n storytelling rollout restart deploy/gateway deploy/orchestrator \
   deploy/plot-agent deploy/character-agent deploy/dialogue-agent deploy/critic-agent

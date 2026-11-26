@@ -59,6 +59,9 @@ def create_app(settings: Settings, store: EtcdStore, bus: NatsBus) -> FastAPI:
     @app.get("/api/status")
     def status():
         agents = store.list_agents()
+        llm = store.llm_stats()
+        backend = "mock" if settings.mock_llm else settings.llm_backend
+        model = settings.vertex_model if backend == "vertex" else settings.llm_model
         return {
             "pod": settings.pod_name,
             "node": settings.node_name,
@@ -68,13 +71,19 @@ def create_app(settings: Settings, store: EtcdStore, bus: NatsBus) -> FastAPI:
             "etcd": store.healthy(),
             "nats": bus.healthy(),
             "llm": {
-                "model": settings.vertex_model,
-                "location": settings.vertex_location,
-                "daily_count": store.llm_daily_count(),
+                "backend": backend,
+                "model": model,
+                "location": settings.vertex_location if backend == "vertex" else "aistudio",
+                "daily_attempts": llm.get("attempts", 0),
+                "daily_successes": llm.get("successes", 0),
+                "daily_fallbacks": llm.get("fallbacks", 0),
+                "daily_rate_limited": llm.get("rate_limited", 0),
+                "daily_count": llm.get("successes", 0),
                 "daily_cap": settings.llm_daily_cap,
                 "rpm": settings.llm_rpm,
                 "max_output_tokens": settings.max_output_tokens,
                 "mock_forced": settings.mock_llm,
+                "last_error": llm.get("last_error") or "",
             },
         }
 
