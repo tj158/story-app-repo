@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Apply the application manifests and wait until the gateway has an external IP.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+NS=storytelling
+export KUBECONFIG="${KUBECONFIG:-/workspace/gke-storytelling/.secrets/kubeconfig-connect}"
+
+kubectl apply -f /workspace/gke-storytelling/k8s/namespace.yaml
+kubectl apply -k "$ROOT/k8s"
+
+echo "Waiting for etcd (3 ready pods)..."
+kubectl -n "$NS" rollout status statefulset/etcd --timeout=180s
+kubectl -n "$NS" wait --for=condition=ready pod -l app=etcd --timeout=180s
+
+echo "Waiting for NATS, orchestrator, agents, gateway..."
+kubectl -n "$NS" rollout status deployment/nats --timeout=180s
+kubectl -n "$NS" rollout status deployment/orchestrator --timeout=180s
+kubectl -n "$NS" rollout status deployment/gateway --timeout=180s
+for role in plot character dialogue critic; do
+  kubectl -n "$NS" rollout status "deployment/${role}-agent" --timeout=180s
+done
+
+echo "Waiting for LoadBalancer IP (can take 1–2 minutes)..."
+for i in $(seq 1 60); do
+  IP="$(kubectl -n "$NS" get svc gateway -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)"
+  if [[ -n "$IP" ]]; then
+    echo "Gateway URL: http://${IP}"
+    exit 0
+  fi
+  sleep 5
+done
+echo "LoadBalancer IP not ready yet. Check: kubectl -n $NS get svc gateway"
+exit 1
