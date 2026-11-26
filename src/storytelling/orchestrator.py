@@ -2,9 +2,9 @@
 
 Flow for each requested turn:
   1. Read the latest story snapshot from etcd (linearizable).
-  2. Ask every agent role to analyse + propose (NATS, queue groups).
-  3. Ask every agent role to evaluate the proposals.
-  4. Resolve conflicts (weighted scores, critic veto).
+  2. Ask the writing roles (plot, character, dialogue) to propose (NATS, queue groups).
+  3. Ask every role, including the critic, to evaluate those proposals.
+  4. Resolve conflicts (weighted scores, critic veto). The critic never wins a turn.
   5. CAS-commit the winner onto the versioned etcd log.
   6. Publish a story event so the UI and other users see the same state.
 """
@@ -20,13 +20,14 @@ from collections import defaultdict
 from .bus import NatsBus
 from .config import Settings
 from .election import LeaderElector
-from .models import GenerateCommand, StoryEntry, StoryEvent
+from .mock import strip_fallback_tags
+from .models import WRITER_ROLES, GenerateCommand, StoryEntry, StoryEvent
 from .state import EtcdStore
 
 log = logging.getLogger("storytelling.orchestrator")
 
 ROLE_WEIGHT = {"plot": 1.0, "character": 1.0, "dialogue": 1.0, "critic": 1.5}
-TURN_FOCUS = ["plot", "character", "dialogue", "critic"]
+TURN_FOCUS = list(WRITER_ROLES)
 
 
 class OrchestratorRuntime:
@@ -105,6 +106,9 @@ class OrchestratorRuntime:
 
         evaluations = await self._collect_evaluations(cmd.story_id, turn_req, use_llm, proposals, eval_t)
         winner, scored = self._resolve(proposals, evaluations, focus=TURN_FOCUS[meta.version % len(TURN_FOCUS)])
+        winner["content"] = strip_fallback_tags(winner.get("content") or "")
+        winner["analysis"] = strip_fallback_tags(winner.get("analysis") or "")
+        meta.critic_feedback = self._critic_feedback(winner, evaluations)
         entry = StoryEntry(
             seq=meta.version + 1,
             role=winner["role"],
@@ -147,9 +151,8 @@ class OrchestratorRuntime:
         async def _handler(data: bytes) -> None:
             proposal = json.loads(data)
             collected.append(proposal)
-            # One from each living role is enough to proceed early? Wait for timeout or 4.
-            roles = {p["role"] for p in collected}
-            if len(roles) >= 4:
+            roles = {p["role"] for p in collected if p.get("role") in WRITER_ROLES}
+            if len(roles) >= len(WRITER_ROLES):
                 got.set()
 
         sub = await self.bus.subscribe(f"proposals.{request_id}", _handler)
@@ -197,8 +200,23 @@ class OrchestratorRuntime:
             pass
         return collected
 
+    def _critic_feedback(self, winner: dict, evaluations: list[dict]) -> str:
+        notes = []
+        for ev in evaluations:
+            if ev.get("evaluator_role") != "critic":
+                continue
+            if ev.get("proposal_id") != winner.get("proposal_id"):
+                continue
+            text = (ev.get("rationale") or "").strip()
+            if text:
+                notes.append(text)
+        return " ".join(notes)[:400]
+
     def _resolve(self, proposals: list[dict], evaluations: list[dict], focus: str) -> tuple[dict, dict]:
-        by_id = {p["proposal_id"]: p for p in proposals}
+        writers = [p for p in proposals if p.get("role") in WRITER_ROLES]
+        if not writers:
+            raise RuntimeError("no writing-role proposals arrived; the critic cannot be the story author")
+        by_id = {p["proposal_id"]: p for p in writers}
         votes: dict[str, list[dict]] = defaultdict(list)
         for ev in evaluations:
             votes[ev["proposal_id"]].append(ev)

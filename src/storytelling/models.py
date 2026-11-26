@@ -6,6 +6,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+WRITER_ROLES = ("plot", "character", "dialogue")
+ALL_ROLES = ("plot", "character", "dialogue", "critic")
+
 
 class Constraints(BaseModel):
     """User-set narrative requirements. Can change mid-story; agents re-read them each turn."""
@@ -28,6 +31,7 @@ class StoryMeta(BaseModel):
     updated_at: str = ""
     turn_count: int = 0
     last_error: str = ""
+    critic_feedback: str = ""
 
 
 class StoryEntry(BaseModel):

@@ -2,10 +2,11 @@
 
 This is the app that runs on the private GKE cluster in the parent folder.
 
-Four agents (plot, character, dialogue and critic) suggest and score the next
-passage of a shared story. An elected orchestrator picks a winner and writes
-it into etcd. NATS carries the messages between them. People use a single
-web page in front of two gateway replicas.
+Plot, character and dialogue agents suggest the next passage of a shared
+story. The critic scores those ideas but does not write story turns. An
+elected orchestrator picks a winner and writes it into etcd. NATS carries
+the messages between them. People use a single web page in front of two
+gateway replicas.
 
 We wrote the propose / evaluate / commit loop ourselves. There is no
 LangChain, LangGraph, CrewAI, AutoGen or other agent framework. FastAPI,
@@ -38,7 +39,7 @@ The cluster should already be up, and `kubectl` should be using the Connect
 Gateway kubeconfig. The service account `course-work-account` needs to be
 able to push to Artifact Registry. Images are in
 `europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/`.
-The current app image tag is `app:v3`.
+The current app image tag is `app:v4`.
 
 ```bash
 export KUBECONFIG=/workspace/gke-storytelling/.secrets/kubeconfig-connect
@@ -58,8 +59,8 @@ gcloud container fleet memberships get-credentials storytelling \
 cd /workspace/gke-storytelling/app
 gcloud auth print-access-token | sudo docker login -u oauth2accesstoken \
   --password-stdin https://europe-west2-docker.pkg.dev
-sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v3 .
-sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v3
+sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v4 .
+sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v4
 kubectl -n storytelling rollout restart deploy/gateway deploy/orchestrator \
   deploy/plot-agent deploy/character-agent deploy/dialogue-agent deploy/critic-agent
 ```

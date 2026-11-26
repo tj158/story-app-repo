@@ -27,7 +27,7 @@ control-plane HA. That trade-off is worth being honest about.
 | Shared story state | etcd 3-member StatefulSet | Strongly consistent versioned log, leader lease |
 | Messaging | NATS (core, not JetStream) | Propose / evaluate / generate / UI events; queue groups for scale-out |
 | Orchestrator | Our Python process, 2 replicas | Only the leader runs the turn loop and CAS-commits |
-| Agents | Four Deployments: plot, character, dialogue, critic | Analyse, propose, peer-evaluate, adapt to live constraints |
+| Agents | Four Deployments: plot, character, dialogue write; critic reviews and votes | Analyse, propose (writers only), peer-evaluate, adapt to live constraints |
 | Unified front door | FastAPI gateway + static UI, Service type LoadBalancer | One URL for every user; SSE so new users get the latest state |
 | Story generation | Gemini via AI Studio (`gemini-flash-lite-latest`), or mock | Optional per turn, with a daily cap and a Vertex fallback option |
 
@@ -133,17 +133,19 @@ see the same committed state. SSE then pushes new commits live.
 
 A turn is not “whoever replies first”.
 
-1. The leader publishes a propose task to every role subject. Queue groups
-   mean that if you have two plot pods, only one of them takes that job.
-2. Each agent *analyses* the current story + live user constraints, then
-   *proposes* a passage.
-3. The leader publishes the set of proposals; every role *evaluates* them
-   (score 0–10, optional critic veto, short rationale).
+1. The leader publishes a propose task to the writing roles (plot, character,
+   dialogue). Queue groups mean that if you have two plot pods, only one of
+   them takes that job. The critic does not receive a propose task.
+2. Each writing agent *analyses* the current story + live user constraints,
+   then *proposes* a passage. Critic notes from the previous turn are included
+   in that brief so the writers can act on them.
+3. The leader publishes the set of proposals; every role, including the
+   critic, *evaluates* them (score 0-10, optional critic veto, short rationale).
 4. The leader computes a weighted average (critic has weight 1.5; a self-score
-   is down-weighted). A critic veto subtracts from the score. A small bonus
-   is given to the role that is the “focus” of this turn (plot, character,
-   dialogue, critic in rotation) so the narrative does not always prefer the
-   same voice in a tie.
+   is down-weighted). A critic veto subtracts from the score. Only plot,
+   character and dialogue can win. A small bonus is given to the role that is
+   the “focus” of this turn (those three in rotation) so the narrative does
+   not always prefer the same voice in a tie.
 5. The winner is CAS-committed. If the version moved (very rare; e.g. a
    stale leader), the commit is rejected and not overwritten.
 
@@ -156,8 +158,8 @@ narrative requirements” requirement.
 - Horizontal Pod Autoscaler on each agent Deployment (CPU 70%, 1–3 replicas).
   In mock or light demos CPU may not rise enough to autoscale, so
   `scripts/scale-agents.sh` is the reliable demonstration.
-- New replicas auto-join: they subscribe to `tasks.propose.{role}` and
-  `tasks.evaluate.{role}` with a queue group, and they write a short-lived
+- New replicas auto-join: writing roles subscribe to `tasks.propose.{role}`,
+  every role subscribes to `tasks.evaluate.{role}` with a queue group, and they write a short-lived
   etcd heartbeat used only for the status UI. There is no manual registry.
 - Kubernetes DNS names `etcd-0.etcd.storytelling.svc.cluster.local` and
   `nats.storytelling.svc.cluster.local` are how processes find state and the bus.

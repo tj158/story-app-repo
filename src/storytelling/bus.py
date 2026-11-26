@@ -10,7 +10,7 @@ import nats
 from nats.aio.client import Client as NatsClient
 from nats.aio.subscription import Subscription
 
-from .models import Evaluation, GenerateCommand, Proposal, StoryEvent
+from .models import ALL_ROLES, WRITER_ROLES, Evaluation, GenerateCommand, Proposal, StoryEvent
 
 log = logging.getLogger("storytelling.bus")
 
@@ -78,14 +78,15 @@ class NatsBus:
         # One subject per role so queue groups do not steal work from other roles.
         role = task.get("role") or "all"
         if role == "all":
-            for r in ("plot", "character", "dialogue", "critic"):
+            # Only plot, character and dialogue write story turns.
+            for r in WRITER_ROLES:
                 await self.publish(f"tasks.propose.{r}", task | {"role": r})
         else:
             await self.publish(f"tasks.propose.{role}", task)
 
     async def publish_evaluate_task(self, task: dict) -> None:
-        # Every role should evaluate; publish to each queue group.
-        for role in ("plot", "character", "dialogue", "critic"):
+        # Every role, including the critic, scores the writing proposals.
+        for role in ALL_ROLES:
             await self.publish(f"tasks.evaluate.{role}", task)
 
     async def publish_proposal(self, proposal: Proposal) -> None:

@@ -187,6 +187,7 @@ class EtcdStore:
         latest.turn_count = new_version
         latest.status = "idle"
         latest.last_error = ""
+        latest.critic_feedback = meta.critic_feedback
         latest.updated_at = _utc()
         entry.seq = new_version
         entry.committed_at = latest.updated_at
