@@ -1,0 +1,25 @@
+# Requirements checklist
+
+How each brief requirement is implemented, and how to demonstrate it.
+Kubectl uses Connect Gateway (`KUBECONFIG` as in the root README). Namespace
+is `storytelling`.
+
+| Requirement | Where it lives | How to demo |
+| --- | --- | --- |
+| Autonomous agents, each in its own container | Four Deployments in `k8s/40-agents.yaml`; process in `src/storytelling/agents.py` | `kubectl -n storytelling get deploy,pods -l component=agent -o wide` |
+| Each agent analyses, proposes, evaluates, adapts | `agents.py` (`_on_propose`, `_on_evaluate`); constraints are re-read every task | Generate a turn, then `PATCH` constraints (UI “Live constraints” or `scripts/demo-story.sh`) and generate again; read `analysis` on each entry |
+| Roles: plot, character, dialogue, critic/refiner | One Deployment per role; `AGENT_ROLE` env | Four distinct deploy names; entries show a `role` field |
+| Agentic orchestration layer | `src/storytelling/orchestrator.py`, Deployment `orchestrator` | `/api/status` shows the leader; logs show propose → vote → commit |
+| Decentralised propose + peer-evaluate; orchestrator commits | NATS subjects `tasks.propose.*`, `tasks.evaluate.*`, `proposals.*`, `evaluations.*`; CAS in `state.py` | UI live note “Proposals in from …”; story JSON includes `votes` and `score` |
+| Orchestrator ≥2 replicas, leader election on etcd lease | `k8s/30-orchestrator.yaml` replicas: 2; `election.py` key `/orchestrator/leader` | `scripts/kill-leader.sh` |
+| Shared global state, strong consistency (CP) | 3-member etcd StatefulSet, Raft, versioned log + CAS | `kubectl -n storytelling get sts,pods -l app=etcd -o wide` (one pod per node); mention CAP in the report using `DESIGN-NOTES.md` as a study aid only |
+| Messaging: NATS | `k8s/20-nats.yaml`, `bus.py` | `kubectl -n storytelling get deploy,pods -l app=nats` |
+| ≥3 agent instances across separate nodes | Default 4 agent pods; `topologySpreadConstraints` + podAntiAffinity | `kubectl -n storytelling get pods -l component=agent -o wide` — hostnames should differ |
+| Horizontal scaling, HPA, demo script, auto-join | `k8s/60-hpa.yaml`; `scripts/scale-agents.sh`; NATS queue groups | `scripts/scale-agents.sh 6` then `3` then `default`; new pods start work without a registry |
+| Unified service + web UI; concurrent users; SSE; new users get latest state | `k8s/50-gateway.yaml`, `gateway.py`, `ui/` | Open the LoadBalancer URL in two browsers; start a story in one, watch it appear and update in the other (SSE snapshot on connect) |
+| Fault tolerance: probes, PDBs, retries, demo scripts | probes in each manifest; `k8s/70-pdb.yaml`; etcd reconnect in `state.py` | `scripts/kill-agent.sh`, `scripts/kill-leader.sh`, `scripts/drain-node.sh` |
+| QoS: requests/limits inside ResourceQuota | resources on every container; Burstable QoS | `kubectl -n storytelling describe quota` |
+| NetworkPolicies kept (default-deny) + explicit allows + LB ingress | baseline in `/workspace/gke-storytelling/k8s/networkpolicy.yaml`; extras in `k8s/80-networkpolicy.yaml` | `kubectl -n storytelling get netpol` |
+| User access via LoadBalancer (~$18/mo), source ranges documented | Service `gateway` type LoadBalancer | `kubectl -n storytelling get svc gateway`; open `http://<IP>` |
+| Vertex Gemini Flash via Workload Identity, London if available, hard caps, MOCK mode | KSA `story-agent`; ConfigMap model/location/caps; `llm.py` | `/api/status` shows model, location, daily count/cap; UI “Use Gemini”; load tests use `use_llm=false` |
+| Evaluation: load tests at 1/3/6 replicas in mock mode, plus a small real-LLM run, CSV + PNG | `eval/run_eval.sh`, `eval/results/` | `eval/run_eval.sh`; `scripts/demo-story.sh true` for a short real run |
