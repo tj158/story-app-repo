@@ -1,44 +1,51 @@
-# Multi-agent storytelling application
+# The storytelling application
 
-Runs on the private GKE cluster provisioned in the parent folder. Four
-role-specialised agents (plot, character, dialogue, critic) collaborate
-through an elected orchestrator. The story is a versioned log in etcd
-(Raft, compare-and-swap). NATS carries proposals, votes and UI events.
-Users hit one LoadBalancer URL.
+This is the app that runs on the private GKE cluster in the parent folder.
 
-The propose / evaluate / commit loop is our own code. It does not use LangChain, LangGraph, CrewAI, AutoGen, or other agent frameworks.
-Story text comes from the free-tier Gemini API via Google AI Studio (`LLM_BACKEND=aistudio`, model `gemini-flash-lite-latest`) when a turn sets `use_llm=true`. The API key is a Kubernetes Secret (`gemini-api-key`), never committed. Vertex AI remains an option (`LLM_BACKEND=vertex`). If the model call fails, agents fall back to mock text and `/api/status` records it.
+Four agents (plot, character, dialogue and critic) suggest and score the next
+passage of a shared story. An elected orchestrator picks a winner and writes
+it into etcd. NATS carries the messages between them. People use a single
+web page in front of two gateway replicas.
 
-The individual assignment report must be in your own words. Read
-`DESIGN-NOTES.md` as a study aid, then write from memory.
-`REQUIREMENTS-CHECKLIST.md` maps each brief requirement to a file and a
-demo command.
+We wrote the propose / evaluate / commit loop ourselves. There is no
+LangChain, LangGraph, CrewAI, AutoGen or other agent framework. FastAPI,
+etcd, NATS and Google's Gemini client are just the platform pieces.
 
-## Architecture
+When you tick "Write with Gemini" on a turn, the agents call the free-tier
+Gemini API through Google AI Studio (`LLM_BACKEND=aistudio`, model
+`gemini-flash-lite-latest`). The API key lives in a Kubernetes Secret called
+`gemini-api-key` and is not in this repository. You can switch back to Vertex
+AI with `LLM_BACKEND=vertex`. If a model call fails, the agents use stand-in
+text and `/api/status` records it.
 
-See `docs/architecture.mmd` and `docs/architecture.png`.
+Please write the individual report in your own words. `DESIGN-NOTES.md` is
+our working notes, not something to paste in. `REQUIREMENTS-CHECKLIST.md`
+points at the files and commands that match each part of the brief.
 
-Default shape inside namespace `storytelling`:
+## What runs in the `storytelling` namespace
 
-- etcd StatefulSet, 3 members, one per node
-- NATS, 1 replica
-- orchestrator, 2 replicas (leader election on an etcd lease)
-- plot / character / dialogue / critic agents, 1 replica each (HPA 1–3)
-- gateway, 2 replicas, Service type LoadBalancer (port 80)
+- etcd: 3 members, one on each node
+- NATS: 1 replica
+- orchestrator: 2 replicas, with leader election on an etcd lease
+- plot, character, dialogue and critic agents: 1 replica each, HPA 1-3
+- gateway: 2 replicas, behind a LoadBalancer on port 80
+
+There is a diagram in `docs/architecture.mmd` and `docs/architecture.png`.
 
 ## Prerequisites
 
-- The cluster from the parent folder is up, with Connect Gateway kubeconfig.
-- `course-work-account` can push to Artifact Registry (already used to
-  publish `app:v2`, `etcd:v3.5.21`, `nats:2.11.3-alpine`).
-- Images live at `europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/`.
+The cluster should already be up, and `kubectl` should be using the Connect
+Gateway kubeconfig. The service account `course-work-account` needs to be
+able to push to Artifact Registry. Images are in
+`europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/`.
+The current app image tag is `app:v3`.
 
 ```bash
 export KUBECONFIG=/workspace/gke-storytelling/.secrets/kubeconfig-connect
 export GOOGLE_APPLICATION_CREDENTIALS=/workspace/gke-storytelling/.secrets/sa.json
 ```
 
-If the kubeconfig expired:
+If the kubeconfig has expired:
 
 ```bash
 gcloud container fleet memberships get-credentials storytelling \
@@ -49,12 +56,10 @@ gcloud container fleet memberships get-credentials storytelling \
 
 ```bash
 cd /workspace/gke-storytelling/app
-# docker login to Artifact Registry (token never printed)
 gcloud auth print-access-token | sudo docker login -u oauth2accesstoken \
   --password-stdin https://europe-west2-docker.pkg.dev
-sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v2 .
-sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v2
-# After a new tag, roll the workloads:
+sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v3 .
+sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v3
 kubectl -n storytelling rollout restart deploy/gateway deploy/orchestrator \
   deploy/plot-agent deploy/character-agent deploy/dialogue-agent deploy/critic-agent
 ```
@@ -63,78 +68,80 @@ kubectl -n storytelling rollout restart deploy/gateway deploy/orchestrator \
 
 ```bash
 ./scripts/deploy.sh
-# prints: Gateway URL: http://x.x.x.x
+# It prints the gateway URL when the load balancer has an IP.
 ```
 
-Open the URL for the UI. `/api/status` shows the orchestrator leader, agent
-heartbeats, and today’s Vertex call count.
+If `GEMINI_API_KEY` is set in your environment, the script creates or updates
+the Secret without printing the key.
+
+Open the URL for the UI. `/api/status` shows who is leading, which agents are
+online, and how many Gemini calls are left today.
 
 ## Generate a story
 
 ```bash
-# Mock mode (no Vertex spend)
+# Stand-in text, no Gemini spend
 ./scripts/demo-story.sh false
 
-# Short real Gemini run (counts against the daily cap of 80)
+# A short real Gemini run (counts towards the daily cap of 80)
 ./scripts/demo-story.sh true
 ```
 
-In the UI you can also tick **Use Gemini**, set live constraints mid-story,
-and open the same story in a second browser to see SSE updates.
+In the UI you can also tick "Write with Gemini", change the brief mid-story,
+and open the same story in a second browser to see updates arrive live.
 
-## Scale
+## Scale and failover
 
 ```bash
-./scripts/scale-agents.sh 6      # 2+2+1+1 plot/character/dialogue/critic
+./scripts/scale-agents.sh 6
 ./scripts/scale-agents.sh 3
-./scripts/scale-agents.sh 1      # single plot agent; other roles off
-./scripts/scale-agents.sh default  # 1 each + HPA restored
-```
+./scripts/scale-agents.sh 1      # only the plot agent stays up
+./scripts/scale-agents.sh default
 
-HPA objects live in `k8s/60-hpa.yaml` (CPU 70%, max 3 per role). They are
-removed during the 1/3/6 demos because you cannot scale a Deployment to 0
-while an HPA minReplicas of 1 is in force.
-
-## Fault-tolerance demos
-
-```bash
 ./scripts/kill-agent.sh
 ./scripts/kill-leader.sh
-./scripts/drain-node.sh                 # drains the first node, then uncordons
-./scripts/drain-node.sh <node-name>
+./scripts/drain-node.sh
 ```
+
+The 1/3/6 scale demos take the HPAs off first, because you cannot scale a
+Deployment to 0 while an HPA still wants at least one replica. `default`
+puts the HPAs back.
 
 ## Evaluation
 
 ```bash
-# MOCK turns only, 6 concurrent users, at 1 then 3 then 6 agent replicas
+# Mock turns only, 6 concurrent users, at 1 then 3 then 6 agent replicas
 ./eval/run_eval.sh
-# CSV + JSON + latency_throughput.png land in eval/results/
 ```
 
-## Tear down (keeps the cluster)
+CSV, JSON and a chart land in `eval/results/`.
 
-The LoadBalancer (~$18/month) and three 4Gi disks charge until removed.
+## Tear down the app (keeps the cluster)
+
+The load balancer and the etcd disks keep charging until you remove them.
 
 ```bash
 kubectl delete -k /workspace/gke-storytelling/app/k8s
-# PVCs may linger if you want a clean slate:
 kubectl -n storytelling delete pvc -l app=etcd
 ```
 
-To stop *all* spend from this project (cluster, NAT, disks, LB), go back to
-the parent folder and run `terraform destroy` as documented there.
+To stop everything, including the nodes and NAT, go back to the parent
+folder and run `terraform destroy`.
 
-## Configuration (ConfigMap `storytelling-config`)
+## ConfigMap settings
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `VERTEX_LOCATION` | `europe-west2` | London Vertex endpoint |
-| `VERTEX_MODEL` | `gemini-3.5-flash` | Only Flash model confirmed in that single region |
-| `MAX_OUTPUT_TOKENS` | `256` | Hard cap per Vertex call |
-| `LLM_RPM` | `8` | Per-process request spacing |
-| `LLM_DAILY_CAP` | `80` | Shared etcd counter; overflow uses mock text |
-| `MOCK_LLM` | `false` | If true, never call Vertex even when the UI asks |
+| `LLM_BACKEND` | `aistudio` | `aistudio`, `vertex` or `mock` |
+| `LLM_MODEL` | `gemini-flash-lite-latest` | Model used on the AI Studio path |
+| `VERTEX_LOCATION` | `europe-west2` | London, used if you switch to Vertex |
+| `VERTEX_MODEL` | `gemini-3.5-flash` | Vertex model name |
+| `MAX_OUTPUT_TOKENS` | `400` | Upper bound per model call (256-400) |
+| `LLM_RPM` | `10` | Cluster-wide cap, kept under the free-tier rate |
+| `LLM_DAILY_CAP` | `80` | Successful calls today; after this we use stand-in text |
+| `MOCK_LLM` | `false` | If true, never call Gemini even when the UI asks |
+| `PROPOSE_TIMEOUT_S` | `90` | How long the orchestrator waits for proposals |
+| `EVALUATE_TIMEOUT_S` | `180` | How long it waits for the scoring round |
 
-A turn calls Vertex only when the request has `use_llm: true` *and*
-`MOCK_LLM` is false *and* the daily cap has not been hit.
+A turn only calls Gemini when the request has `use_llm: true`, `MOCK_LLM` is
+false, and the daily success cap has not been reached.

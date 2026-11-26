@@ -30,7 +30,7 @@ ROLE_MOCK = {
         "to choose between the original plan and a riskier truth."
     ),
     "character": (
-        "Doubt settles in. A quiet habit — checking a worn compass — reveals "
+        "Doubt settles in. A quiet habit , checking a worn compass , reveals "
         "what the character will not yet say out loud."
     ),
     "dialogue": (
@@ -136,7 +136,7 @@ class LLM:
 
         stats, allowed = await asyncio.to_thread(self.store.llm_slot_available, self.settings.llm_daily_cap)
         if not allowed:
-            log.warning("daily LLM success cap reached (%s); using mock", stats.get("successes"))
+            log.warning("daily LLM success cap reached (%s); using stand-in text", stats.get("successes"))
             await asyncio.to_thread(
                 self.store.record_llm_event,
                 fallback=True,
@@ -147,7 +147,7 @@ class LLM:
         try:
             await asyncio.to_thread(self.store.acquire_llm_rpm, self.settings.llm_rpm)
         except Exception as exc:  # noqa: BLE001
-            log.warning("rpm wait failed: %s; using mock", _safe_error(exc))
+            log.warning("rpm wait failed: %s; using stand-in text", _safe_error(exc))
             await asyncio.to_thread(
                 self.store.record_llm_event,
                 attempt=True,
@@ -177,7 +177,7 @@ class LLM:
                 rate_limited = rate_limited or _is_rate_limited(inner or exc)
                 exc = inner or exc
             err = _safe_error(exc)
-            log.warning("llm generate failed; falling back to mock: %s", err)
+            log.warning("llm generate failed; falling back to stand-in text: %s", err)
             await asyncio.to_thread(
                 self.store.record_llm_event,
                 fallback=True,

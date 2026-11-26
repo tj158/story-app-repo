@@ -1,4 +1,4 @@
-"""Unified HTTP API and web UI. Any gateway replica can serve any user."""
+"""Web front door: the UI and a small API. Story state lives in etcd, so any replica can answer."""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def create_app(settings: Settings, store: EtcdStore, bus: NatsBus) -> FastAPI:
     @app.post("/api/stories", status_code=201)
     def create_story(body: CreateStoryBody):
         if not body.premise.strip():
-            raise HTTPException(status_code=400, detail="premise is required")
+            raise HTTPException(status_code=400, detail="Please write a short premise before creating the story.")
         story_id = str(uuid.uuid4())[:8]
         meta = store.create_story(story_id, body.title.strip() or "Untitled story", body.premise.strip(), body.constraints)
         return meta.model_dump()
@@ -103,7 +103,7 @@ def create_app(settings: Settings, store: EtcdStore, bus: NatsBus) -> FastAPI:
     def get_story(story_id: str):
         snap = store.snapshot(story_id)
         if snap is None:
-            raise HTTPException(status_code=404, detail="story not found")
+            raise HTTPException(status_code=404, detail="We couldn't find that story.")
         return json.loads(snap.model_dump_json())
 
     @app.patch("/api/stories/{story_id}/constraints")
@@ -111,7 +111,7 @@ def create_app(settings: Settings, store: EtcdStore, bus: NatsBus) -> FastAPI:
         try:
             meta = store.update_constraints(story_id, Constraints(**body.model_dump()))
         except KeyError:
-            raise HTTPException(status_code=404, detail="story not found") from None
+            raise HTTPException(status_code=404, detail="We couldn't find that story.") from None
         await bus.publish_event(
             StoryEvent(type="constraints", story_id=story_id, payload={"constraints": meta.constraints.model_dump()})
         )
@@ -121,9 +121,9 @@ def create_app(settings: Settings, store: EtcdStore, bus: NatsBus) -> FastAPI:
     async def request_turns(story_id: str, body: TurnBody):
         meta = store.get_meta(story_id)
         if meta is None:
-            raise HTTPException(status_code=404, detail="story not found")
+            raise HTTPException(status_code=404, detail="We couldn't find that story.")
         if not store.get_leader():
-            raise HTTPException(status_code=503, detail="no orchestrator leader elected yet")
+            raise HTTPException(status_code=503, detail="The orchestrator hasn't elected a leader yet. Try again in a moment.")
         cmd = GenerateCommand(
             request_id=str(uuid.uuid4())[:8],
             story_id=story_id,
@@ -137,7 +137,7 @@ def create_app(settings: Settings, store: EtcdStore, bus: NatsBus) -> FastAPI:
     @app.get("/api/stories/{story_id}/events")
     async def story_events(story_id: str):
         if store.get_meta(story_id) is None:
-            raise HTTPException(status_code=404, detail="story not found")
+            raise HTTPException(status_code=404, detail="We couldn't find that story.")
         queue: asyncio.Queue[str] = asyncio.Queue()
 
         async def _handler(data: bytes) -> None:

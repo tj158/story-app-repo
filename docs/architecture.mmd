@@ -3,7 +3,7 @@ flowchart LR
   LB --> GW1["gateway replica"]
   LB --> GW2["gateway replica"]
 
-  subgraph ns["Namespace storytelling — default-deny NetworkPolicy"]
+  subgraph ns["Namespace storytelling, default-deny NetworkPolicy"]
     GW1 --> NATS["NATS\ncommands, proposals,\nevaluations, events"]
     GW2 --> NATS
     GW1 --> ETCD

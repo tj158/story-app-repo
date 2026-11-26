@@ -1,4 +1,4 @@
-# Design notes (for your own write-up — do not paste this into the report)
+# Design notes (for our write-up, not to paste into the report)
 
 These are working notes on *why* the system looks like this, and what was
 considered instead. Task 1–3 of the assignment must be written in your own
@@ -17,7 +17,7 @@ rejected because it would burn the credit in under a month. The zonal + Spot
 shape (~$2.90/day for three nodes, plus a LoadBalancer at ~$18/month if you
 leave it up, plus Vertex calls) is the compromise: you can still show three
 nodes, pod anti-affinity, and a node drain, but you do not have multi-zone
-control-plane HA. Say that trade-off out loud in the report.
+control-plane HA. That trade-off is worth being honest about.
 
 ## Components and what each is for
 
@@ -29,7 +29,7 @@ control-plane HA. Say that trade-off out loud in the report.
 | Orchestrator | Our Python process, 2 replicas | Only the leader runs the turn loop and CAS-commits |
 | Agents | Four Deployments: plot, character, dialogue, critic | Analyse, propose, peer-evaluate, adapt to live constraints |
 | Unified front door | FastAPI gateway + static UI, Service type LoadBalancer | One URL for every user; SSE so new users get the latest state |
-| Story generation | Vertex AI `gemini-3.5-flash` in `europe-west2`, or mock | LLM is optional per turn, with hard caps |
+| Story generation | Gemini via AI Studio (`gemini-flash-lite-latest`), or mock | Optional per turn, with a daily cap and a Vertex fallback option |
 
 ## Coursework constraint: no open-source agent frameworks
 
@@ -89,25 +89,24 @@ etcd as the coordination kernel. Two orchestrator pods campaign on
 `/orchestrator/leader`; the lease is refreshed; on death the key expires and
 the follower becomes leader.
 
-**LLM: Vertex Gemini vs calling the public Gemini API vs a local model.**
-Vertex stays inside the same Google Cloud project, uses Workload Identity (no
-API key in a Secret), and `gemini-3.5-flash` is available as a *single-region*
-endpoint in `europe-west2` (London). Newer Flash models (3.6, 3.7, 3.8, lite
-tiers) were not available as London single-region endpoints when this was
-built; they would have required the `eu` multi-region or `global`. We stayed
-in London. A local model would avoid usage cost but is a poor fit for tiny
-nodes and for “quality of the narrative” in the video. Mock mode exists so
-load tests do not spend credit.
+**LLM: Vertex Gemini vs the public Gemini API vs a local model.**
+Vertex would have kept the calls inside the same project, with Workload
+Identity and no API key. `gemini-3.5-flash` is available as a single-region
+endpoint in London. In practice this student billing account was not allowed
+to use Vertex Gemini, so we switched the default to the free-tier Gemini API
+in AI Studio and kept Vertex as an option. A local model would avoid usage
+cost but does not fit these small nodes well, and would weaken the story in
+the demo video. Mock mode is still there so load tests do not spend quota.
 
 **Front door: LoadBalancer vs Ingress vs IAP vs ClusterIP + port-forward.**
 Port-forward is not a unified service for users. Ingress needs a controller
 and usually still costs a load balancer. An external passthrough Network
-Load Balancer is the straightforward GKE answer. It is roughly $18/month —
+Load Balancer is the straightforward GKE answer. It is roughly $18/month ,
 document that, and tear it down when you are not demoing. Source-range
 lockdown is possible (`loadBalancerSourceRanges`) but we do not know every
 demo viewer’s IP, so the Service is left open and that trade-off is noted.
 
-## CAP trade-off (say this carefully, in your own words)
+## CAP trade-off
 
 CAP says a distributed system, during a partition, can keep consistency or
 availability, not both.
@@ -119,7 +118,7 @@ We chose **CP (strong consistency)** for the story log.
   a late user could be handed the wrong plot. Compare-and-swap on
   `/stories/{id}/version` means exactly one commit wins for a given version.
 - What we give up: if etcd loses quorum (two of the three members down),
-  writes — and leader election — stop until quorum returns. The UI will error
+  writes , and leader election , stop until quorum returns. The UI will error
   rather than invent a fork of the story. That is the availability cost.
 - Partition inside a working quorum: a single node drain or a killed agent
   does *not* lose the log. The remaining etcd members still have a majority.
@@ -168,9 +167,7 @@ narrative requirements” requirement.
 Throughput does not scale linearly with agent replicas for a *single* story,
 because one turn waits for a proposal from each role and then a round of
 votes. Extra replicas help when many stories are in flight (queue groups
-share work) and for surviving a pod kill. Say this honestly in the
-evaluation section; the load-test charts at 1 / 3 / 6 replicas are there so
-you can discuss it.
+share work) and for surviving a pod kill. The load-test charts at 1 / 3 / 6 replicas are there so we can talk about this in the evaluation.
 
 ## Fault tolerance and QoS
 
@@ -181,7 +178,7 @@ you can discuss it.
 - Orchestrator failover: kill the leader, the follower’s campaign succeeds
   when the lease expires (~8s).
 - Node drain: one node at a time; etcd should stay at 2/3.
-- Spot VMs can disappear underneath you — that is a cost trade-off, and a
+- Spot VMs can disappear underneath you , that is a cost trade-off, and a
   fair thing to mention as a limitation versus on-demand nodes.
 - Requests/limits are sized to sit well inside the namespace ResourceQuota
   (8 CPU / 16Gi requests, 30 pods, 10 Deployments, 8 PVCs). QoS is Burstable
@@ -193,23 +190,31 @@ you can discuss it.
 Baseline: default-deny, allow-within-namespace, allow-dns. The app adds
 explicit etcd/NATS ingress, gateway ingress from the internet and Google
 health-check ranges, and egress to the metadata server plus TCP/443 for
-agents (Workload Identity + Vertex). FQDN network policies were not used
+agents (Workload Identity, Vertex, and the AI Studio Gemini API). FQDN network policies were not used
 because they are not enabled on this cluster; tightening 443 to Google
 IP ranges would be a possible improvement.
 
 ## LLM caps (budget)
 
-- Model: `gemini-3.5-flash`, location `europe-west2`.
-- `MAX_OUTPUT_TOKENS=256`, `LLM_RPM=8`, `LLM_DAILY_CAP=80` (shared etcd
-  counter). If the cap is hit, agents fall back to mock text.
-- A turn uses Vertex only when the request sets `use_llm=true`. Load tests
-  always use mock mode. The UI has a “Use Gemini” checkbox.
+We first tried Vertex AI `gemini-3.5-flash` in London, with Workload
+Identity and no API key in a Secret. On this student project the calls came
+back 403: the billing account was not treated as eligible for Vertex Gemini,
+even though the credit was in place. That is a billing policy issue, not a
+missing IAM role.
 
-A rough price check at the time of writing: Flash-class output is the
-expensive side. 80 short calls/day with a 256-token cap is a few cents to
-low tens of cents, not dollars, but the cap is there so a stuck loop cannot
-empty the credit. Re-check the public Vertex prices before you quote a
-number in the report.
+So the default is now the free-tier Gemini API through Google AI Studio
+(`LLM_BACKEND=aistudio`, model `gemini-flash-lite-latest`). We listed the
+models the key can see; the full Flash models were there but returned 503
+(high demand), and Flash-Lite answered reliably. The key is a Kubernetes
+Secret, not a file in the repo. Vertex is still a switch
+(`LLM_BACKEND=vertex`).
+
+Limits: `MAX_OUTPUT_TOKENS=400`, a cluster-wide `LLM_RPM=10` (under the
+usual free-tier rate), and `LLM_DAILY_CAP=80` successful calls, stored in
+etcd. Failed calls do not count against the cap. 429s are retried with
+backoff; after that we use stand-in text and record it on `/api/status`.
+A turn only calls the model when the request sets `use_llm=true`. Load
+tests stay in mock mode. The UI has a "Write with Gemini" checkbox.
 
 ## Limitations worth discussing
 
@@ -224,15 +229,3 @@ number in the report.
 - The LoadBalancer is public. Lock it down for anything beyond coursework.
 
 
-## Vertex AI on this student project (observed 26 Nov 2026)
-
-`gemini-3.5-flash` is the right London single-region model, Workload Identity
-is wired, and the agents do call
-`https://europe-west2-aiplatform.googleapis.com/.../gemini-3.5-flash:generateContent`.
-On this project the API often answers **403 PERMISSION_DENIED**: "Access
-requires an eligible paid billing account in a supported region, subject to
-our terms and policies." That is a **billing eligibility** restriction, not
-a missing IAM role on `story-agent`. Education credits sometimes do not
-unlock Gemini. The app already falls back to mock text so the demo still
-runs. If a later billing change unlocks Vertex, the same "Use Gemini"
-checkbox should start producing real prose, within the daily cap.

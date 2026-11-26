@@ -1,8 +1,8 @@
-"""Strongly consistent story state on a 3-member etcd Raft cluster.
+"""Story state on a 3-member etcd cluster.
 
-Commits use etcd transactions (compare-and-swap on a per-story version
-key). If two leaders ever raced, only one commit would succeed; the
-loser retries after a re-read. This is the CP side of the CAP trade-off.
+Each commit is a compare-and-swap on a per-story version key. If two
+writers ever raced, only one would succeed and the other would re-read.
+That is the strong-consistency (CP) choice for the narrative log.
 """
 
 from __future__ import annotations

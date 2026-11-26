@@ -3,74 +3,89 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>The Shared Ledger — multi-agent stories</title>
+  <title>Storytelling</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="shell">
-    <aside class="rail">
-      <p class="mark">Shared Ledger</p>
-      <p class="tag">A private-cloud story, written by four agents and one elected orchestrator.</p>
-      <nav id="story-list" class="story-list"></nav>
-      <button type="button" class="text-btn" id="new-story-btn">New story</button>
-      <dl class="status" id="cluster-status">
-        <div><dt>Leader</dt><dd id="st-leader">…</dd></div>
-        <div><dt>Agents</dt><dd id="st-agents">…</dd></div>
-        <div><dt>Gemini today</dt><dd id="st-llm">…</dd></div>
-      </dl>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Storytelling</h1>
+        <p>Four agents write a story together, one turn at a time.</p>
+      </div>
+
+      <button type="button" class="btn-secondary" id="new-story-btn">Start a new story</button>
+
+      <h2 class="list-heading">Your stories</h2>
+      <nav id="story-list" class="story-list" aria-label="Your stories"></nav>
+      <p id="story-list-empty" class="empty-hint">No stories yet. Start one when you're ready.</p>
+
+      <section class="status-panel" aria-label="Cluster status">
+        <h2>What's running</h2>
+        <p id="st-leader">Looking up who is leading...</p>
+        <p id="st-agents">Checking which agents are online...</p>
+        <p id="st-llm">Checking today's Gemini limit...</p>
+      </section>
     </aside>
+
     <main>
-      <header class="top">
+      <header class="page-head">
         <div>
-          <h1 id="story-title">Start a story</h1>
-          <p class="meta" id="story-meta">The ledger is empty until you give it a premise.</p>
+          <h2 id="story-title">Start a new story</h2>
+          <p class="meta" id="story-meta">Give the agents a premise and they will take it from there.</p>
         </div>
-        <div class="actions">
-          <label class="toggle">
+        <div class="actions" id="story-actions">
+          <label class="toggle" for="use-llm">
             <input type="checkbox" id="use-llm" />
-            Use Gemini
+            Write with Gemini
           </label>
-          <button type="button" id="next-turn" disabled>Write next turn</button>
+          <button type="button" class="btn-primary" id="next-turn" disabled>What should happen next?</button>
         </div>
       </header>
-      <section id="composer" class="composer">
+
+      <p id="page-error" class="error-banner hidden" role="alert"></p>
+
+      <section id="composer" class="card">
+        <p class="intro">Write a short premise, and add a few notes if you want to steer the tone or avoid something.</p>
         <label>Title
-          <input id="c-title" placeholder="The letter that arrived late" />
+          <input id="c-title" placeholder="The late survey" />
         </label>
         <label>Premise
-          <textarea id="c-premise" rows="4" placeholder="Two surveyors map a coastline that will not stay still…"></textarea>
+          <textarea id="c-premise" rows="4" placeholder="Two surveyors walk a coastline that isn't where they left it yesterday."></textarea>
         </label>
         <div class="grid">
-          <label>Goals
+          <label>What should happen?
             <input id="c-goals" placeholder="Keep the ending hopeful" />
           </label>
           <label>Style
-            <input id="c-style" placeholder="Quiet literary realism" />
+            <input id="c-style" placeholder="Plain, observational" />
           </label>
           <label>Tone
-            <input id="c-tone" placeholder="Wry, unhurried" />
+            <input id="c-tone" placeholder="Calm, a bit dry" />
           </label>
-          <label>Do not include
+          <label>Please don't include
             <input id="c-banned" placeholder="Graphic violence" />
           </label>
         </div>
-        <button type="button" id="create-btn">Open the ledger</button>
+        <button type="button" class="btn-primary" id="create-btn">Create story</button>
       </section>
+
       <section id="workspace" class="workspace hidden">
-        <form id="constraints-form" class="constraints">
-          <h2>Live constraints</h2>
-          <p>Agents re-read these on every turn, so you can change course mid-story.</p>
+        <form id="constraints-form" class="card">
+          <h3>Change the brief</h3>
+          <p class="intro">The agents re-read these notes before each turn, so you can steer the story as it goes.</p>
           <div class="grid">
-            <label>Goals <input name="goals" /></label>
+            <label>What should happen? <input name="goals" /></label>
             <label>Style <input name="style" /></label>
             <label>Tone <input name="tone" /></label>
-            <label>Do not include <input name="banned" /></label>
+            <label>Please don't include <input name="banned" /></label>
           </div>
-          <label>Notes <input name="notes" /></label>
-          <button type="submit">Update constraints</button>
+          <label>Extra notes <input name="notes" /></label>
+          <button type="submit" class="btn-secondary">Save changes</button>
         </form>
         <ol id="entries" class="entries"></ol>
-        <p id="live-note" class="live-note"></p>
+        <p id="entries-empty" class="empty-hint hidden">Nothing on the page yet. Press "What should happen next?" and the agents will write the first turn.</p>
+        <p id="live-note" class="live-note" aria-live="polite"></p>
       </section>
     </main>
   </div>

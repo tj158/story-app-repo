@@ -16,11 +16,11 @@ fi
 
 kubectl apply -k "$ROOT/k8s"
 
-echo "Waiting for etcd (3 ready pods)..."
+echo "Waiting for the three etcd members to become ready..."
 kubectl -n "$NS" rollout status statefulset/etcd --timeout=180s
 kubectl -n "$NS" wait --for=condition=ready pod -l app=etcd --timeout=180s
 
-echo "Waiting for NATS, orchestrator, agents, gateway..."
+echo "Waiting for NATS, the orchestrator, the agents and the gateway..."
 kubectl -n "$NS" rollout status deployment/nats --timeout=180s
 kubectl -n "$NS" rollout status deployment/orchestrator --timeout=180s
 kubectl -n "$NS" rollout status deployment/gateway --timeout=180s
@@ -28,14 +28,14 @@ for role in plot character dialogue critic; do
   kubectl -n "$NS" rollout status "deployment/${role}-agent" --timeout=180s
 done
 
-echo "Waiting for LoadBalancer IP (can take 1–2 minutes)..."
+echo "Waiting for the load balancer IP (this can take a minute or two)..."
 for i in $(seq 1 60); do
   IP="$(kubectl -n "$NS" get svc gateway -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)"
   if [[ -n "$IP" ]]; then
-    echo "Gateway URL: http://${IP}"
+    echo "The app is at http://${IP}"
     exit 0
   fi
   sleep 5
 done
-echo "LoadBalancer IP not ready yet. Check: kubectl -n $NS get svc gateway"
+echo "The load balancer IP is not ready yet. Check with: kubectl -n $NS get svc gateway"
 exit 1
