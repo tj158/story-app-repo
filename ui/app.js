@@ -32,7 +32,7 @@ function friendlyError(err) {
     return "We couldn't find that story. It may have been removed.";
   }
   if (/premise is required/i.test(raw)) {
-    return "Please write a short premise before creating the story.";
+    return "Please write a short story idea before creating the story.";
   }
   if (/no orchestrator leader/i.test(raw)) {
     return "The orchestrator hasn't elected a leader yet. Wait a moment and try again.";
@@ -370,7 +370,7 @@ $("new-story-btn").addEventListener("click", () => {
   lastRenderedSeq = 0;
   if (source) { source.close(); source = null; }
   $("composer-title").textContent = "A new story";
-  $("composer-lead").textContent = "Give the collaborators a premise and they will take it from there.";
+  $("composer-lead").textContent = "Give the collaborators a story idea and they will take it from there.";
   $("next-turn").disabled = true;
   $("live-note").textContent = "";
   setWorking(false);
@@ -383,7 +383,7 @@ $("create-btn").addEventListener("click", async () => {
   const premise = $("c-premise").value.trim();
   if (!premise) {
     $("c-premise").focus();
-    showError("Please write a short premise before creating the story.");
+    showError("Please write a short story idea before creating the story.");
     return;
   }
   try {

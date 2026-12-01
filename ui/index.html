@@ -45,7 +45,7 @@
       <header class="page-head">
         <div id="composer-heading">
           <h2 id="composer-title">A new story</h2>
-          <p class="meta" id="composer-lead">Give the collaborators a premise and they will take it from there.</p>
+          <p class="meta" id="composer-lead">Give the collaborators a story idea and they will take it from there.</p>
         </div>
         <div class="actions" id="story-actions">
           <label class="toggle" for="use-llm">
@@ -59,24 +59,24 @@
       <p id="page-error" class="error-banner hidden" role="alert"></p>
 
       <section id="composer" class="composer">
-        <p class="intro">Write a short premise, and add a few notes if you want to steer the tone or avoid something.</p>
+        <p class="intro">Write a short story idea, and add a few details if you want to steer the mood or avoid something.</p>
         <label>Title
           <input id="c-title" placeholder="The late survey" />
         </label>
-        <label>Premise
+        <label>Story idea
           <textarea id="c-premise" rows="4" placeholder="Two surveyors walk a coastline that isn't where they left it yesterday."></textarea>
         </label>
         <div class="grid">
-          <label>What should happen?
+          <label>What do you want to happen?
             <input id="c-goals" placeholder="Keep the ending hopeful" />
           </label>
-          <label>Style
+          <label>Writing style
             <input id="c-style" placeholder="Plain, observational" />
           </label>
-          <label>Tone
+          <label>Mood of the story
             <input id="c-tone" placeholder="Calm, a bit dry" />
           </label>
-          <label>Please don't include
+          <label>Things to avoid
             <input id="c-banned" placeholder="Graphic violence" />
           </label>
         </div>
@@ -96,12 +96,12 @@
           <form id="constraints-form" class="direction">
             <p class="intro">The collaborators re-read these notes before each turn, so you can steer the story as it goes.</p>
             <div class="grid">
-              <label>What should happen? <input name="goals" /></label>
-              <label>Style <input name="style" /></label>
-              <label>Tone <input name="tone" /></label>
-              <label>Please don't include <input name="banned" /></label>
+              <label>What do you want to happen? <input name="goals" /></label>
+              <label>Writing style <input name="style" /></label>
+              <label>Mood of the story <input name="tone" /></label>
+              <label>Things to avoid <input name="banned" /></label>
             </div>
-            <label>Anything else to consider? <input name="notes" /></label>
+            <label>Additional ideas <input name="notes" /></label>
             <button type="submit" class="btn-secondary">Update story direction</button>
           </form>
         </details>
