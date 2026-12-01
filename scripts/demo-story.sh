@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Create a short story and generate one or two turns, optionally with Gemini.
+# Point this at any running gateway, local or deployed:
+#   export GATEWAY_URL=http://127.0.0.1:8080
+#   ./scripts/demo-story.sh false
 set -euo pipefail
-NS=storytelling
-export KUBECONFIG="${KUBECONFIG:-/workspace/gke-storytelling/.secrets/kubeconfig-connect}"
 USE_LLM="${1:-false}"
-IP="$(kubectl -n "$NS" get svc gateway -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
-if [[ -z "$IP" ]]; then
-  echo "The gateway does not have an external IP yet."; exit 1
+BASE="${GATEWAY_URL:-}"
+if [[ -z "$BASE" ]]; then
+  echo "Set GATEWAY_URL to the gateway base URL, for example:" >&2
+  echo "  export GATEWAY_URL=http://127.0.0.1:8080" >&2
+  echo "  export GATEWAY_URL=https://story.endpoints.PROJECT_ID.cloud.goog" >&2
+  exit 1
 fi
-BASE="http://${IP}"
+BASE="${BASE%/}"
 echo "Using gateway $BASE  (use_llm=$USE_LLM)"
 
 curl -sS -X POST "$BASE/api/stories" -H 'Content-Type: application/json' -d '{

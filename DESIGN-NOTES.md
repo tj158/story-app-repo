@@ -99,6 +99,9 @@ cost but does not fit these small nodes well, and would weaken the story in
 the demo video. Mock mode is still there so load tests do not spend quota.
 
 **Front door: LoadBalancer vs Ingress vs IAP vs ClusterIP + port-forward.**
+
+The production front door (GKE Ingress, managed certificate, Cloud Endpoints DNS) is defined in `story-infra-repo`. This note records the design choice.
+
 Port-forward is not a unified service for users. We first shipped a
 passthrough Network LoadBalancer on HTTP (about $18/month). For a proper
 HTTPS URL we moved the public entry to a GKE Ingress (external Application

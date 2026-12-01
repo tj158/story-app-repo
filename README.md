@@ -1,6 +1,12 @@
 # Distributed Storytelling Application (Group 720)
 
-This is the app that runs on the private GKE cluster in the parent folder.
+This repository is the **application code** only: the Python services, the
+web UI, the container image, demo and evaluation scripts, and the design
+notes. It has no Terraform and no Kubernetes manifests.
+
+The cluster, networking, Ingress, DNS and deployment live in a separate
+repository: **`story-infra-repo`**. Images built from this repo are deployed
+by that infra repo.
 
 Plot, character and dialogue agents suggest the next passage of a shared
 story. The critic scores those ideas but does not write story turns. An
@@ -14,159 +20,143 @@ etcd, NATS and Google's Gemini client are just the platform pieces.
 
 When you tick "Write with Gemini" on a turn, the agents call the free-tier
 Gemini API through Google AI Studio (`LLM_BACKEND=aistudio`, model
-`gemini-flash-lite-latest`). The API key lives in a Kubernetes Secret called
-`gemini-api-key` and is not in this repository. You can switch back to Vertex
-AI with `LLM_BACKEND=vertex`. If a model call fails, the agents use stand-in
-text and `/api/status` records it.
+`gemini-flash-lite-latest`). The API key is supplied at run time (locally
+as `GEMINI_API_KEY`, or in the cluster as the Kubernetes Secret
+`gemini-api-key`) and is not in this repository. You can switch back to
+Vertex AI with `LLM_BACKEND=vertex`. If a model call fails, the agents use
+stand-in text and `/api/status` records it.
 
 Please write the individual report in your own words. `DESIGN-NOTES.md` is
 our working notes, not something to paste in. `REQUIREMENTS-CHECKLIST.md`
 points at the files and commands that match each part of the brief.
 
-## What runs in the `storytelling` namespace
+## Image name and tag convention
 
-- etcd: 3 members, one on each node
-- NATS: 1 replica
-- orchestrator: 2 replicas, with leader election on an etcd lease
-- plot, character, dialogue and critic agents: 1 replica each, HPA 1-3
-- gateway: 2 replicas, behind a GKE Ingress with HTTPS (Cloud Endpoints DNS + a Google-managed certificate)
+The infra repo builds, pushes and deploys this image. The name and tag it
+expects are:
 
-There is a diagram in `docs/architecture.mmd` and `docs/architecture.png`.
-
-## Prerequisites
-
-The cluster should already be up, and `kubectl` should be using the Connect
-Gateway kubeconfig. The service account `course-work-account` needs to be
-able to push to Artifact Registry. Images are in
-`europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/`.
-The current app image tag is `app:v16`.
-
-```bash
-export KUBECONFIG=/workspace/gke-storytelling/.secrets/kubeconfig-connect
-export GOOGLE_APPLICATION_CREDENTIALS=/workspace/gke-storytelling/.secrets/sa.json
+```
+europe-west2-docker.pkg.dev/<gcp-project-id>/storytelling/app:<tag>
 ```
 
-If the kubeconfig has expired:
+For this coursework the default project and repository are:
 
-```bash
-gcloud container fleet memberships get-credentials storytelling \
-  --location europe-west2 --project project-9c70954c-4c32-4214-8ff
+```
+europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app
 ```
 
-## Build and push (only if you changed the app)
+Tags are a `v` followed by a incrementing integer (`v16`, `v17`, …). The
+tag that is currently deployed is set in `story-infra-repo` in
+`k8s/app/kustomization.yaml` (`images.newTag`). Do not change image names
+inside this application repo; the Dockerfile only builds a local tag, and
+the infra repo retags and pushes it.
+
+## Run locally (Python)
+
+You need Python 3.12 and, for a working story loop, a local etcd and NATS
+(the `docker compose` section below starts those for you). The UI and
+`/healthz` come up even if etcd or NATS are down; creating a story or a
+turn needs both.
 
 ```bash
-cd /workspace/gke-storytelling/app
-gcloud auth print-access-token | sudo docker login -u oauth2accesstoken \
-  --password-stdin https://europe-west2-docker.pkg.dev
-sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v16 .
-sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v16
-kubectl -n storytelling rollout restart deploy/gateway deploy/orchestrator \
-  deploy/plot-agent deploy/character-agent deploy/dialogue-agent deploy/critic-agent
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+export PYTHONPATH=src
+export UI_DIR="$PWD/ui"
+export ETCD_ENDPOINTS=127.0.0.1:2379
+export NATS_URL=nats://127.0.0.1:4222
+export LLM_BACKEND=mock
+export APP_MODE=gateway
+
+python -m storytelling --mode gateway
+# then open http://127.0.0.1:8080
 ```
 
-## Deploy
+To run the full loop on your machine you also need an orchestrator and the
+four agents, each in its own process, with the same `ETCD_ENDPOINTS` and
+`NATS_URL`:
 
 ```bash
-./scripts/deploy.sh
-# It prints the gateway URL when the load balancer has an IP.
+python -m storytelling --mode orchestrator
+APP_MODE=agent AGENT_ROLE=plot      python -m storytelling --mode agent
+APP_MODE=agent AGENT_ROLE=character python -m storytelling --mode agent
+APP_MODE=agent AGENT_ROLE=dialogue  python -m storytelling --mode agent
+APP_MODE=agent AGENT_ROLE=critic    python -m storytelling --mode agent
 ```
 
-If `GEMINI_API_KEY` is set in your environment, the script creates or updates
-the Secret without printing the key.
+Set `GEMINI_API_KEY` and `LLM_BACKEND=aistudio` if you want a real model
+call instead of stand-in text.
 
-The public URL is:
+## Build the image and run with Docker
 
-https://story.endpoints.project-9c70954c-4c32-4214-8ff.cloud.goog
-
-HTTP on that hostname redirects to HTTPS. The name is a free Cloud Endpoints
-DNS record pointing at the reserved global IP `story-gateway-ip`
-(currently 136.82.115.104). A Google-managed certificate is attached to the
-GKE Ingress (external Application Load Balancer). `/api/status` shows who is
-leading, which agents are online, and how many Gemini calls are left today.
-The same details appear in a Developer details panel if you add `?debug=1`
-to the URL.
-
-### Using your own domain later
-
-1. Create a public A record for your name, for example `story.example.ac.uk`,
-   pointing at `136.82.115.104` (or whatever `terraform output story_gateway_ip`
-   prints).
-2. Change the host in `app/k8s/55-ingress.yaml` and the domain list on the
-   `ManagedCertificate`.
-3. Apply those manifests and wait until the certificate status is `Active`
-   (often 15–60 minutes after DNS is visible publicly).
-4. You can leave the Cloud Endpoints hostname in place as a second name, or
-   remove it from the certificate and Ingress once the new name is working.
-
-### Cost and teardown
-
-The HTTPS front door uses a global static IP and an HTTP(S) load balancer
-(typically two forwarding rules, ports 80 and 443). In list prices that is
-roughly £3/month for an in-use static IP plus about £15–20/month per
-forwarding rule, plus a small per-GB processing charge. The earlier HTTP
-LoadBalancer has been switched to ClusterIP, so the Ingress is the only
-public entry.
-
-To take the HTTPS front door down: delete the Ingress, ManagedCertificate,
-FrontendConfig, BackendConfig and `gateway-https` Service, then
-`terraform destroy -target=google_compute_global_address.story_gateway_ip`.
-Remove the Cloud Endpoints service with
-`gcloud endpoints services delete story.endpoints.project-9c70954c-4c32-4214-8ff.cloud.goog`
-if you no longer need the hostname.
-
-## Generate a story
+From this repository root:
 
 ```bash
-# Stand-in text, no Gemini spend
-./scripts/demo-story.sh false
-
-# A short real Gemini run (counts towards the daily cap of 80)
-./scripts/demo-story.sh true
+docker build -t storytelling-app:local .
+docker run --rm -p 8080:8080 \
+  -e LLM_BACKEND=mock \
+  -e ETCD_ENDPOINTS=host.docker.internal:2379 \
+  -e NATS_URL=nats://host.docker.internal:4222 \
+  storytelling-app:local
 ```
 
-In the UI you can also tick "Write with Gemini", shape the story mid-way,
-and open the same story in a second browser to see updates arrive live.
+The image listens on port 8080. The default command starts the gateway;
+override it the same way the Kubernetes Deployments do, for example
+`docker run ... storytelling-app:local python -m storytelling --mode orchestrator`.
 
-## Scale and failover
+### Docker Compose (gateway + etcd + NATS, mock LLM)
 
 ```bash
-./scripts/scale-agents.sh 6
-./scripts/scale-agents.sh 3
-./scripts/scale-agents.sh 1      # only the plot agent stays up
-./scripts/scale-agents.sh default
-
-./scripts/kill-agent.sh
-./scripts/kill-leader.sh
-./scripts/drain-node.sh
+docker compose up --build
+# UI: http://127.0.0.1:8080
 ```
 
-The 1/3/6 scale demos take the HPAs off first, because you cannot scale a
-Deployment to 0 while an HPA still wants at least one replica. `default`
-puts the HPAs back.
+This is enough to open the page and exercise `/healthz`. To generate turns
+you still need orchestrator and agent containers (or the Python processes
+above) talking to the same etcd and NATS. The production layout — two
+orchestrators, four agent Deployments, HPAs and Ingress — is applied from
+`story-infra-repo`.
+
+## Push and deploy
+
+This repo does not deploy itself. From **`story-infra-repo`** run
+`deploy/build-and-push-app.sh` with the path to this checkout, then
+`deploy/deploy-app.sh`. That script tags the image as
+`europe-west2-docker.pkg.dev/<project>/storytelling/app:<tag>` and updates
+the tag in the infra repo's Kustomize overlay.
+
+The public URL of the deployed app is a Cloud Endpoints hostname served
+over HTTPS. See the infra repo README for the hostname, certificate and
+teardown notes.
+
+## Demo a story against a running gateway
+
+Point the script at any gateway (local or the deployed HTTPS URL):
+
+```bash
+export GATEWAY_URL=http://127.0.0.1:8080
+./scripts/demo-story.sh false          # stand-in text, no Gemini spend
+./scripts/demo-story.sh true           # a short real Gemini run
+```
+
+Cluster scale and failover scripts (`scale-agents.sh`, `kill-agent.sh`,
+`kill-leader.sh`, `drain-node.sh`) live in `story-infra-repo/scripts/`,
+because they talk to Kubernetes.
 
 ## Evaluation
 
 ```bash
-# Mock turns only, 6 concurrent users, at 1 then 3 then 6 agent replicas
+export GATEWAY_URL=http://127.0.0.1:8080
+# Mock turns only. To also scale cluster replicas, set INFRA_REPO to a
+# checkout of story-infra-repo (which provides scripts/scale-agents.sh).
 ./eval/run_eval.sh
 ```
 
 CSV, JSON and a chart land in `eval/results/`.
 
-## Tear down the app (keeps the cluster)
-
-The load balancer and the etcd disks keep charging until you remove them.
-
-```bash
-kubectl delete -k /workspace/gke-storytelling/app/k8s
-kubectl -n storytelling delete pvc -l app=etcd
-```
-
-To stop everything, including the nodes and NAT, go back to the parent
-folder and run `terraform destroy`.
-
-## ConfigMap settings
+## Config settings
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -180,6 +170,10 @@ folder and run `terraform destroy`.
 | `MOCK_LLM` | `false` | If true, never call Gemini even when the UI asks |
 | `PROPOSE_TIMEOUT_S` | `90` | How long the orchestrator waits for proposals |
 | `EVALUATE_TIMEOUT_S` | `180` | How long it waits for the scoring round |
+| `ETCD_ENDPOINTS` | in-cluster DNS | Comma-separated `host:port` list |
+| `NATS_URL` | in-cluster DNS | NATS URL |
+| `UI_DIR` | `/app/ui` | Path to the static UI (set this when running outside Docker) |
+| `GEMINI_API_KEY` | empty | AI Studio key; never commit this |
 
 A turn only calls Gemini when the request has `use_llm: true`, `MOCK_LLM` is
 false, and the daily success cap has not been reached.
