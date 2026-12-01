@@ -29,7 +29,7 @@ points at the files and commands that match each part of the brief.
 - NATS: 1 replica
 - orchestrator: 2 replicas, with leader election on an etcd lease
 - plot, character, dialogue and critic agents: 1 replica each, HPA 1-3
-- gateway: 2 replicas, behind a LoadBalancer on port 80
+- gateway: 2 replicas, behind a GKE Ingress with HTTPS (Cloud Endpoints DNS + a Google-managed certificate)
 
 There is a diagram in `docs/architecture.mmd` and `docs/architecture.png`.
 
@@ -75,9 +75,45 @@ kubectl -n storytelling rollout restart deploy/gateway deploy/orchestrator \
 If `GEMINI_API_KEY` is set in your environment, the script creates or updates
 the Secret without printing the key.
 
-Open the URL for the UI. `/api/status` shows who is leading, which agents are
-online, and how many Gemini calls are left today. The same details appear in a
-Developer details panel on the page if you add `?debug=1` to the URL.
+The public URL is:
+
+https://story.endpoints.project-9c70954c-4c32-4214-8ff.cloud.goog
+
+HTTP on that hostname redirects to HTTPS. The name is a free Cloud Endpoints
+DNS record pointing at the reserved global IP `story-gateway-ip`
+(currently 136.82.115.104). A Google-managed certificate is attached to the
+GKE Ingress (external Application Load Balancer). `/api/status` shows who is
+leading, which agents are online, and how many Gemini calls are left today.
+The same details appear in a Developer details panel if you add `?debug=1`
+to the URL.
+
+### Using your own domain later
+
+1. Create a public A record for your name, for example `story.example.ac.uk`,
+   pointing at `136.82.115.104` (or whatever `terraform output story_gateway_ip`
+   prints).
+2. Change the host in `app/k8s/55-ingress.yaml` and the domain list on the
+   `ManagedCertificate`.
+3. Apply those manifests and wait until the certificate status is `Active`
+   (often 15–60 minutes after DNS is visible publicly).
+4. You can leave the Cloud Endpoints hostname in place as a second name, or
+   remove it from the certificate and Ingress once the new name is working.
+
+### Cost and teardown
+
+The HTTPS front door uses a global static IP and an HTTP(S) load balancer
+(typically two forwarding rules, ports 80 and 443). In list prices that is
+roughly £3/month for an in-use static IP plus about £15–20/month per
+forwarding rule, plus a small per-GB processing charge. The earlier HTTP
+LoadBalancer has been switched to ClusterIP, so the Ingress is the only
+public entry.
+
+To take the HTTPS front door down: delete the Ingress, ManagedCertificate,
+FrontendConfig, BackendConfig and `gateway-https` Service, then
+`terraform destroy -target=google_compute_global_address.story_gateway_ip`.
+Remove the Cloud Endpoints service with
+`gcloud endpoints services delete story.endpoints.project-9c70954c-4c32-4214-8ff.cloud.goog`
+if you no longer need the hostname.
 
 ## Generate a story
 

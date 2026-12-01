@@ -14,8 +14,8 @@ Task 2 “private cloud”. This application is the Task 3 system that runs on i
 
 Cost is the hard constraint ($220 credit). A regional on-demand cluster was
 rejected because it would burn the credit in under a month. The zonal + Spot
-shape (~$2.90/day for three nodes, plus a LoadBalancer at ~$18/month if you
-leave it up, plus Vertex calls) is the compromise: you can still show three
+shape (~$2.90/day for three nodes, plus the HTTPS load balancer and static
+IP at roughly £20–40/month if you leave them up, plus Vertex calls) is the compromise: you can still show three
 nodes, pod anti-affinity, and a node drain, but you do not have multi-zone
 control-plane HA. That trade-off is worth being honest about.
 
@@ -28,7 +28,7 @@ control-plane HA. That trade-off is worth being honest about.
 | Messaging | NATS (core, not JetStream) | Propose / evaluate / generate / UI events; queue groups for scale-out |
 | Orchestrator | Our Python process, 2 replicas | Only the leader runs the turn loop and CAS-commits |
 | Agents | Four Deployments: plot, character, dialogue write; critic reviews and votes | Analyse, propose (writers only), peer-evaluate, adapt to live constraints |
-| Unified front door | FastAPI gateway + static UI, Service type LoadBalancer | One URL for every user; SSE so new users get the latest state |
+| Unified front door | FastAPI gateway + static UI, GKE Ingress with HTTPS | One HTTPS URL for every user; SSE so new users get the latest state |
 | Story generation | Gemini via AI Studio (`gemini-flash-lite-latest`), or mock | Optional per turn, with a daily cap and a Vertex fallback option |
 
 ## Coursework constraint: no open-source agent frameworks
@@ -99,12 +99,16 @@ cost but does not fit these small nodes well, and would weaken the story in
 the demo video. Mock mode is still there so load tests do not spend quota.
 
 **Front door: LoadBalancer vs Ingress vs IAP vs ClusterIP + port-forward.**
-Port-forward is not a unified service for users. Ingress needs a controller
-and usually still costs a load balancer. An external passthrough Network
-Load Balancer is the straightforward GKE answer. It is roughly $18/month ,
-document that, and tear it down when you are not demoing. Source-range
-lockdown is possible (`loadBalancerSourceRanges`) but we do not know every
-demo viewer’s IP, so the Service is left open and that trade-off is noted.
+Port-forward is not a unified service for users. We first shipped a
+passthrough Network LoadBalancer on HTTP (about $18/month). For a proper
+HTTPS URL we moved the public entry to a GKE Ingress (external Application
+Load Balancer) with a reserved global IP, a Google-managed certificate, and
+a free Cloud Endpoints DNS name
+(`story.endpoints.<project-id>.cloud.goog`). That still costs a load
+balancer (typically two forwarding rules plus the static IP). IAP would add
+Google-account login, which is more than this coursework demo needs.
+The older HTTP LoadBalancer can be switched to ClusterIP once HTTPS is
+confirmed, so only the Ingress stays public.
 
 ## CAP trade-off
 
@@ -228,6 +232,6 @@ tests stay in mock mode. The UI has a "Write with Gemini" checkbox.
   committer.
 - Evaluations in mock mode are deterministic-ish; they demonstrate the
   protocol, not literary judgement.
-- The LoadBalancer is public. Lock it down for anything beyond coursework.
+- The HTTPS Ingress is public. Lock it down for anything beyond coursework.
 
 
