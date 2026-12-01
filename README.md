@@ -39,7 +39,7 @@ The cluster should already be up, and `kubectl` should be using the Connect
 Gateway kubeconfig. The service account `course-work-account` needs to be
 able to push to Artifact Registry. Images are in
 `europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/`.
-The current app image tag is `app:v5`.
+The current app image tag is `app:v6`.
 
 ```bash
 export KUBECONFIG=/workspace/gke-storytelling/.secrets/kubeconfig-connect
@@ -59,8 +59,8 @@ gcloud container fleet memberships get-credentials storytelling \
 cd /workspace/gke-storytelling/app
 gcloud auth print-access-token | sudo docker login -u oauth2accesstoken \
   --password-stdin https://europe-west2-docker.pkg.dev
-sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v5 .
-sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v5
+sudo docker build -t europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v6 .
+sudo docker push europe-west2-docker.pkg.dev/project-9c70954c-4c32-4214-8ff/storytelling/app:v6
 kubectl -n storytelling rollout restart deploy/gateway deploy/orchestrator \
   deploy/plot-agent deploy/character-agent deploy/dialogue-agent deploy/critic-agent
 ```
