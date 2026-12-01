@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>My Writing Studio</title>
-  <link rel="stylesheet" href="/static/styles.css?v=10" />
+  <title>Group 720 - Distributed Storytelling Application</title>
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
 </head>
 <body>
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
-        <h1>My Writing Studio</h1>
-        <p>Four collaborators write a story with you, one chapter at a time.</p>
+        <h1>Group 720</h1>
+        <p class="brand-sub">Distributed Storytelling Application</p>
       </div>
 
       <button type="button" class="btn-secondary" id="new-story-btn">New story</button>
@@ -61,23 +61,23 @@
       <section id="composer" class="composer">
         <p class="intro">Write a short story idea, and add a few details if you want to steer the mood or avoid something.</p>
         <label>Title
-          <input id="c-title" value="The Missing Survey Report" />
+          <input id="c-title" />
         </label>
         <label>Story idea
-          <textarea id="c-premise" rows="6">Six university students are working together on a group project involving a land survey. Two surveyors were assigned to complete the survey, but the work is running late. One surveyor has submitted their information, while the other needs to update their survey details. As the deadline approaches, the group must coordinate, resolve the missing information and complete the project on time.</textarea>
+          <textarea id="c-premise" rows="6"></textarea>
         </label>
         <div class="grid">
           <label>What do you want to happen?
             <input id="c-goals" placeholder="Keep the ending hopeful" />
           </label>
           <label>Writing style
-            <input id="c-style" placeholder="Plain, observational" value="Natural and realistic" />
+            <input id="c-style" placeholder="Plain, observational" />
           </label>
           <label>Mood of the story
-            <input id="c-tone" placeholder="Calm, a bit dry" value="Suspenseful, collaborative and occasionally humorous" />
+            <input id="c-tone" placeholder="Calm, a bit dry" />
           </label>
           <label>Things to avoid
-            <input id="c-banned" placeholder="Graphic violence" value="Unrealistic events, excessive drama and overly complicated language." />
+            <input id="c-banned" placeholder="Graphic violence" />
           </label>
         </div>
         <button type="button" class="btn-primary" id="create-btn">Begin this story</button>
@@ -112,6 +112,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/app.js?v=10"></script>
+  <script src="/static/app.js?v=11"></script>
 </body>
 </html>

@@ -221,12 +221,12 @@ async function refreshList(selectId) {
 
 
 const DEFAULT_STORY = {
-  title: "The Missing Survey Report",
-  premise: "Six university students are working together on a group project involving a land survey. Two surveyors were assigned to complete the survey, but the work is running late. One surveyor has submitted their information, while the other needs to update their survey details. As the deadline approaches, the group must coordinate, resolve the missing information and complete the project on time.",
+  title: "",
+  premise: "",
   goals: "",
-  style: "Natural and realistic",
-  tone: "Suspenseful, collaborative and occasionally humorous",
-  banned: "Unrealistic events, excessive drama and overly complicated language.",
+  style: "",
+  tone: "",
+  banned: "",
 };
 
 function fillComposerDefaults() {

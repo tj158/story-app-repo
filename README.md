@@ -1,4 +1,4 @@
-# The storytelling application
+# Group 720 — Distributed Storytelling Application
 
 This is the app that runs on the private GKE cluster in the parent folder.
 
