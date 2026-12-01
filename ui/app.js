@@ -482,7 +482,15 @@ $("next-turn").addEventListener("click", async () => {
   }
 });
 
+function showDebugPanel() {
+  const panel = $("debug-panel");
+  if (!panel) return;
+  const debug = new URLSearchParams(location.search).get("debug") === "1";
+  panel.classList.toggle("hidden", !debug);
+}
+
 showComposer(true);
+showDebugPanel();
 refreshStatus();
 refreshList();
 setInterval(refreshStatus, 8000);

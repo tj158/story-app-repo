@@ -76,7 +76,8 @@ If `GEMINI_API_KEY` is set in your environment, the script creates or updates
 the Secret without printing the key.
 
 Open the URL for the UI. `/api/status` shows who is leading, which agents are
-online, and how many Gemini calls are left today.
+online, and how many Gemini calls are left today. The same details appear in a
+Developer details panel on the page if you add `?debug=1` to the URL.
 
 ## Generate a story
 
