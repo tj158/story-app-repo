@@ -123,7 +123,7 @@ function showComposer(show) {
 
 function statusLine(meta) {
   const turns = meta.turn_count || 0;
-  const turnText = turns === 1 ? "1 turn so far" : `${turns} turns so far`;
+  const turnText = turns === 1 ? "The story is just beginning" : `${turns} turns so far`;
   let state = "The story is waiting for the next turn.";
   if (meta.status === "generating") state = "The agents are working on a turn.";
   else if (meta.status === "error") state = meta.last_error ? `Something went wrong: ${meta.last_error}` : "The last turn ran into a problem.";

@@ -7,7 +7,7 @@ Gateway kubeconfig from the root README. The namespace is `storytelling`.
 | Requirement | Where it lives | How to demo |
 | --- | --- | --- |
 | Autonomous agents, each in its own container | Four Deployments in `k8s/40-agents.yaml`; process in `src/storytelling/agents.py` | `kubectl -n storytelling get deploy,pods -l component=agent -o wide` |
-| Each agent analyses, evaluates and adapts; writing roles also propose | `agents.py` (`_on_propose`, `_on_evaluate`); constraints are re-read every task; critic feedback is passed to the next turn | Generate a turn, then `PATCH` constraints (UI “Change the brief” or `scripts/demo-story.sh`) and generate again; read `analysis` on each entry |
+| Each agent analyses, evaluates and adapts; writing roles also propose | `agents.py` (`_on_propose`, `_on_evaluate`); constraints are re-read every task; critic feedback is passed to the next turn | Generate a turn, then `PATCH` constraints (UI “Shape your story” or `scripts/demo-story.sh`) and generate again; read `analysis` on each entry |
 | Roles: plot, character, dialogue write the story; critic reviews and votes | One Deployment per role; `AGENT_ROLE` env; orchestrator only commits writing roles | Four distinct deploy names; committed entries are plot, character or dialogue, never critic |
 | Agentic orchestration layer | `src/storytelling/orchestrator.py`, Deployment `orchestrator` | `/api/status` shows the leader; logs show propose → vote → commit |
 | Decentralised propose + peer-evaluate; orchestrator commits | NATS subjects `tasks.propose.*`, `tasks.evaluate.*`, `proposals.*`, `evaluations.*`; CAS in `state.py` | UI live note “Proposals in from …”; story JSON includes `votes` and `score` |

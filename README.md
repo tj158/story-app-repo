@@ -88,7 +88,7 @@ online, and how many Gemini calls are left today.
 ./scripts/demo-story.sh true
 ```
 
-In the UI you can also tick "Write with Gemini", change the brief mid-story,
+In the UI you can also tick "Write with Gemini", shape the story mid-way,
 and open the same story in a second browser to see updates arrive live.
 
 ## Scale and failover

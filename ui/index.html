@@ -21,7 +21,7 @@
       <p id="story-list-empty" class="empty-hint">No stories yet. Start one when you're ready.</p>
 
       <section class="status-panel" aria-label="Cluster status">
-        <h2>What's running</h2>
+        <h2>Your creative team</h2>
         <p id="st-leader">Looking up who is leading...</p>
         <p id="st-agents">Checking which agents are online...</p>
         <p id="st-llm">Checking today's Gemini limit...</p>
@@ -39,7 +39,7 @@
             <input type="checkbox" id="use-llm" />
             Write with Gemini
           </label>
-          <button type="button" class="btn-primary" id="next-turn" disabled>What should happen next?</button>
+          <button type="button" class="btn-primary" id="next-turn" disabled>Where should the story go?</button>
         </div>
       </header>
 
@@ -72,7 +72,7 @@
 
       <section id="workspace" class="workspace hidden">
         <form id="constraints-form" class="card">
-          <h3>Change the brief</h3>
+          <h3>Shape your story</h3>
           <p class="intro">The agents re-read these notes before each turn, so you can steer the story as it goes.</p>
           <div class="grid">
             <label>What should happen? <input name="goals" /></label>
@@ -80,11 +80,11 @@
             <label>Tone <input name="tone" /></label>
             <label>Please don't include <input name="banned" /></label>
           </div>
-          <label>Extra notes <input name="notes" /></label>
-          <button type="submit" class="btn-secondary">Save changes</button>
+          <label>Anything else to consider? <input name="notes" /></label>
+          <button type="submit" class="btn-secondary">Update story direction</button>
         </form>
         <ol id="entries" class="entries"></ol>
-        <p id="entries-empty" class="empty-hint hidden">Nothing on the page yet. Press "What should happen next?" and the agents will write the first turn.</p>
+        <p id="entries-empty" class="empty-hint hidden">Nothing on the page yet. Press "Where should the story go?" and the agents will write the first turn.</p>
         <p id="live-note" class="live-note" aria-live="polite"></p>
       </section>
     </main>
