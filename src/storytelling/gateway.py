@@ -166,11 +166,21 @@ def create_app(settings: Settings, store: EtcdStore, bus: NatsBus) -> FastAPI:
 
         return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
+    @app.middleware("http")
+    async def ui_cache_headers(request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path == "/" or path.endswith("/index.html"):
+            response.headers["Cache-Control"] = "no-store"
+        elif path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     if ui_dir.is_dir():
         app.mount("/static", StaticFiles(directory=ui_dir), name="static")
 
         @app.get("/")
         def index():
-            return FileResponse(ui_dir / "index.html")
+            return FileResponse(ui_dir / "index.html", headers={"Cache-Control": "no-store"})
 
     return app

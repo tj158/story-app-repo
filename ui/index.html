@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>My Writing Studio</title>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=10" />
 </head>
 <body>
   <div class="layout">
@@ -61,10 +61,10 @@
       <section id="composer" class="composer">
         <p class="intro">Write a short story idea, and add a few details if you want to steer the mood or avoid something.</p>
         <label>Title
-          <input id="c-title" />
+          <input id="c-title" value="The Missing Survey Report" />
         </label>
         <label>Story idea
-          <textarea id="c-premise" rows="6"></textarea>
+          <textarea id="c-premise" rows="6">Six university students are working together on a group project involving a land survey. Two surveyors were assigned to complete the survey, but the work is running late. One surveyor has submitted their information, while the other needs to update their survey details. As the deadline approaches, the group must coordinate, resolve the missing information and complete the project on time.</textarea>
         </label>
         <div class="grid">
           <label>What do you want to happen?
@@ -80,9 +80,6 @@
             <input id="c-banned" placeholder="Graphic violence" value="Unrealistic events, excessive drama and overly complicated language." />
           </label>
         </div>
-        <label>Additional ideas
-          <textarea id="c-notes" rows="4" placeholder="Anything the collaborators should keep in mind.">Give all six students distinct personalities and responsibilities. Show the pressure of the deadline, communication between the two surveyors, disagreements within the group and how the students eventually resolve the problem.</textarea>
-        </label>
         <button type="button" class="btn-primary" id="create-btn">Begin this story</button>
       </section>
 
@@ -115,6 +112,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=10"></script>
 </body>
 </html>

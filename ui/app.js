@@ -179,6 +179,24 @@ async function refreshStatus() {
   }
 }
 
+function recentStories(stories, selectId) {
+  const openId = selectId || currentId;
+  const sorted = stories.slice().sort((a, b) => {
+    const ta = Date.parse(a.updated_at || a.created_at || 0) || 0;
+    const tb = Date.parse(b.updated_at || b.created_at || 0) || 0;
+    return tb - ta;
+  });
+  const shown = sorted.slice(0, 10);
+  if (openId && !shown.some((s) => s.id === openId)) {
+    const current = sorted.find((s) => s.id === openId);
+    if (current) {
+      if (shown.length === 10) shown[9] = current;
+      else shown.push(current);
+    }
+  }
+  return shown;
+}
+
 async function refreshList(selectId) {
   let stories = [];
   try {
@@ -191,7 +209,7 @@ async function refreshList(selectId) {
   const nav = $("story-list");
   nav.innerHTML = "";
   $("story-list-empty").classList.toggle("hidden", stories.length > 0);
-  for (const s of stories) {
+  for (const s of recentStories(stories, selectId)) {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = deriveTitle(s) || "Untitled story";
@@ -203,13 +221,12 @@ async function refreshList(selectId) {
 
 
 const DEFAULT_STORY = {
-  title: "",
-  premise: "",
+  title: "The Missing Survey Report",
+  premise: "Six university students are working together on a group project involving a land survey. Two surveyors were assigned to complete the survey, but the work is running late. One surveyor has submitted their information, while the other needs to update their survey details. As the deadline approaches, the group must coordinate, resolve the missing information and complete the project on time.",
   goals: "",
   style: "Natural and realistic",
   tone: "Suspenseful, collaborative and occasionally humorous",
   banned: "Unrealistic events, excessive drama and overly complicated language.",
-  notes: "Give all six students distinct personalities and responsibilities. Show the pressure of the deadline, communication between the two surveyors, disagreements within the group and how the students eventually resolve the problem.",
 };
 
 function fillComposerDefaults() {
@@ -219,7 +236,6 @@ function fillComposerDefaults() {
   $("c-style").value = DEFAULT_STORY.style;
   $("c-tone").value = DEFAULT_STORY.tone;
   $("c-banned").value = DEFAULT_STORY.banned;
-  $("c-notes").value = DEFAULT_STORY.notes;
 }
 
 function showComposer(show) {
@@ -416,7 +432,7 @@ $("create-btn").addEventListener("click", async () => {
         premise,
         constraints: {
           goals: $("c-goals").value, style: $("c-style").value,
-          tone: $("c-tone").value, banned: $("c-banned").value, notes: $("c-notes").value,
+          tone: $("c-tone").value, banned: $("c-banned").value, notes: "",
         },
       }),
     });
