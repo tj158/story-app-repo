@@ -1,0 +1,12 @@
+Orchestrator pods and leader status before:
+  orchestrator-df9974bc5-gr8mp {'is_leader': False, 'identity': 'orchestrator-df9974bc5-gr8mp', 'current': 'orchestrator-df9974bc5-ph7wx'}
+  orchestrator-df9974bc5-ph7wx {'is_leader': True, 'identity': 'orchestrator-df9974bc5-ph7wx', 'current': 'orchestrator-df9974bc5-ph7wx'}
+Deleting leader pod orchestrator-df9974bc5-ph7wx
+pod "orchestrator-df9974bc5-ph7wx" deleted from storytelling namespace
+Waiting for a new leader...
+  orchestrator-df9974bc5-4m9wf {'is_leader': False, 'identity': 'orchestrator-df9974bc5-4m9wf', 'current': 'orchestrator-df9974bc5-gr8mp'}
+  orchestrator-df9974bc5-gr8mp {'is_leader': True, 'identity': 'orchestrator-df9974bc5-gr8mp', 'current': 'orchestrator-df9974bc5-gr8mp'}
+Failover ok: orchestrator-df9974bc5-gr8mp is the new leader (old orchestrator-df9974bc5-ph7wx gone or terminating)
+NAME                           READY   STATUS    RESTARTS   AGE     IP           NODE                                    NOMINATED NODE   READINESS GATES
+orchestrator-df9974bc5-4m9wf   1/1     Running   0          9s      10.20.1.28   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+orchestrator-df9974bc5-gr8mp   1/1     Running   0          2m52s   10.20.0.29   gke-storytelling-agents-125e043b-l4jw   <none>           <none>

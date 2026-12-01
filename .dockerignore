@@ -1,0 +1,8 @@
+eval/results
+eval/__pycache__
+**/__pycache__
+**/*.pyc
+.git
+*.md
+k8s
+scripts

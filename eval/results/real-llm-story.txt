@@ -1,0 +1,150 @@
+Gateway http://<gateway-load-balancer-ip>  use_llm=true
+{"id":"864ea289","title":"The late survey","premise":"Two coastal surveyors discover that the shoreline they mapped yesterday has moved inland overnight, and a third set of footprints follows theirs.","constraints":{"goals":"Keep the ending hopeful","style":"Quiet literary realism","tone":"Wry, unhurried","banned":"Graphic violence","notes":""},"version":0,"status":"idle","created_at":"2026-11-26T14:58:54.090305+00:00","updated_at":"2026-11-26T14:58:54.090305+00:00","turn_count":0,"last_error":""}
+Story id 864ea289
+Generating turn 1...
+{"accepted":true,"request_id":"37f5cbaf","turns":1,"use_llm":true}
+Waiting for turn 1 to commit...
+  turn_count=0
+  turn_count=0
+  turn_count=0
+  turn_count=0
+  turn_count=0
+  turn_count=0
+  turn_count=0
+  turn_count=0
+  turn_count=1
+Updated constraints mid-story.
+Generating turn 2 with the new constraint...
+{"accepted":true,"request_id":"a06bc3ad","turns":1,"use_llm":true}
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=1
+  turn_count=2
+{
+    "meta": {
+        "id": "864ea289",
+        "title": "The late survey",
+        "premise": "Two coastal surveyors discover that the shoreline they mapped yesterday has moved inland overnight, and a third set of footprints follows theirs.",
+        "constraints": {
+            "goals": "The footprints belong to a colleague trying to warn them, not a threat",
+            "style": "Quiet literary realism",
+            "tone": "Wry, unhurried",
+            "banned": "Graphic violence",
+            "notes": "Reveal the colleague by the end of the next turn"
+        },
+        "version": 2,
+        "status": "idle",
+        "created_at": "2026-11-26T14:58:54.090305+00:00",
+        "updated_at": "2026-11-26T14:59:51.922617+00:00",
+        "turn_count": 2,
+        "last_error": ""
+    },
+    "entries": [
+        {
+            "seq": 1,
+            "role": "plot",
+            "author_pod": "plot-agent-8c96fd5d4-s2n66",
+            "content": "ANALYSIS:",
+            "analysis": "",
+            "proposal_id": "92e2c03f",
+            "votes": [
+                {
+                    "request_id": "37f5cbaf-1",
+                    "story_id": "864ea289",
+                    "proposal_id": "92e2c03f",
+                    "evaluator_role": "critic",
+                    "evaluator_pod": "critic-agent-c8f5c75b4-zz49t",
+                    "score": 8.0,
+                    "rationale": "Coherent and on-role. Tighten the last beat: show the choice through action rather than summary, and k [vertex error; mock fallback]",
+                    "veto": false
+                },
+                {
+                    "request_id": "37f5cbaf-1",
+                    "story_id": "864ea289",
+                    "proposal_id": "92e2c03f",
+                    "evaluator_role": "plot",
+                    "evaluator_pod": "plot-agent-8c96fd5d4-s2n66",
+                    "score": 8.0,
+                    "rationale": "SCORE: 8/10\nVETO:",
+                    "veto": false
+                },
+                {
+                    "request_id": "37f5cbaf-1",
+                    "story_id": "864ea289",
+                    "proposal_id": "92e2c03f",
+                    "evaluator_role": "dialogue",
+                    "evaluator_pod": "dialogue-agent-c7ffc98d8-vdvmg",
+                    "score": 7.0,
+                    "rationale": "... Analysis from author:",
+                    "veto": false
+                }
+            ],
+            "score": 8.066666666666666,
+            "committed_by": "orchestrator-df9974bc5-ph7wx",
+            "committed_at": "2026-11-26T14:59:18.392508+00:00"
+        },
+        {
+            "seq": 2,
+            "role": "character",
+            "author_pod": "character-agent-79fb4ff4cb-fhzvm",
+            "content": "ANALYSIS:\nTo establish the",
+            "analysis": "To establish the",
+            "proposal_id": "d02060df",
+            "votes": [
+                {
+                    "request_id": "a06bc3ad-2",
+                    "story_id": "864ea289",
+                    "proposal_id": "d02060df",
+                    "evaluator_role": "plot",
+                    "evaluator_pod": "plot-agent-8c96fd5d4-s2n66",
+                    "score": 7.2,
+                    "rationale": "Coherent and on-role. The path ahead forks. A delayed letter arrives, forcing the characters to choose [vertex error; mock fallback]",
+                    "veto": false
+                },
+                {
+                    "request_id": "a06bc3ad-2",
+                    "story_id": "864ea289",
+                    "proposal_id": "d02060df",
+                    "evaluator_role": "critic",
+                    "evaluator_pod": "critic-agent-c8f5c75b4-zz49t",
+                    "score": 8.0,
+                    "rationale": "Coherent and on-role. Tighten the last beat: show the choice through action rather than summary, and k [vertex error; mock fallback]",
+                    "veto": false
+                },
+                {
+                    "request_id": "a06bc3ad-2",
+                    "story_id": "864ea289",
+                    "proposal_id": "d02060df",
+                    "evaluator_role": "character",
+                    "evaluator_pod": "character-agent-79fb4ff4cb-fhzvm",
+                    "score": 8.0,
+                    "rationale": "Coherent and on-role. Doubt settles in. A quiet habit \u2014 checking a worn compass \u2014 reveals what the cha [vertex error; mock fallback]",
+                    "veto": false
+                },
+                {
+                    "request_id": "a06bc3ad-2",
+                    "story_id": "864ea289",
+                    "proposal_id": "d02060df",
+                    "evaluator_role": "dialogue",
+                    "evaluator_pod": "dialogue-agent-c7ffc98d8-vdvmg",
+                    "score": 7.2,
+                    "rationale": "Coherent and on-role. \"We can still turn back,\" one says. \"Not after this,\" the other replies, folding [vertex error; mock fallback]",
+                    "veto": false
+                }
+            ],
+            "score": 8.0,
+            "committed_by": "orchestrator-df9974bc5-ph7wx",
+            "committed_at": "2026-11-26T14:59:51.922617+00:00"
+        }
+    ]
+}
+
+Open http://<gateway-load-balancer-ip> to read the story in the UI. id=864ea289

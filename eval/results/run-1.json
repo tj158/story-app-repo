@@ -1,0 +1,223 @@
+{
+  "agents": 1,
+  "users": 6,
+  "wall_s": 7.956672561998857,
+  "completed_turns": 6,
+  "throughput_turns_per_s": 0.7540840663289395,
+  "summaries": [
+    {
+      "name": "create_story",
+      "n": 6,
+      "ok": 6,
+      "errors": 0,
+      "p50_s": 0.1707548099984706,
+      "p95_s": 0.17331134999949427,
+      "mean_s": 0.15738871483305653,
+      "min_s": 0.08982179700069537,
+      "max_s": 0.17331134999949427
+    },
+    {
+      "name": "get_story",
+      "n": 6,
+      "ok": 6,
+      "errors": 0,
+      "p50_s": 0.08749586799967801,
+      "p95_s": 0.08940802700089989,
+      "mean_s": 0.08703105649965437,
+      "min_s": 0.08430094599862059,
+      "max_s": 0.08940802700089989
+    },
+    {
+      "name": "request_turn",
+      "n": 6,
+      "ok": 6,
+      "errors": 0,
+      "p50_s": 0.08752981599900522,
+      "p95_s": 0.09628934800093703,
+      "mean_s": 0.08914788366655557,
+      "min_s": 0.08365141499962192,
+      "max_s": 0.09628934800093703
+    },
+    {
+      "name": "turn_complete",
+      "n": 6,
+      "ok": 6,
+      "errors": 0,
+      "p50_s": 7.39305396799864,
+      "p95_s": 7.4170422769984725,
+      "mean_s": 7.40043820733293,
+      "min_s": 7.389266538999436,
+      "max_s": 7.4170422769984725
+    }
+  ],
+  "samples": [
+    {
+      "name": "create_story",
+      "ok": true,
+      "latency_s": 0.08982179700069537,
+      "status": 201,
+      "detail": ""
+    },
+    {
+      "name": "get_story",
+      "ok": true,
+      "latency_s": 0.08476787099971261,
+      "status": 200,
+      "detail": ""
+    },
+    {
+      "name": "request_turn",
+      "ok": true,
+      "latency_s": 0.08558194900069793,
+      "status": 200,
+      "detail": "{\"accepted\":true,\"request_id\":\"fa3922b1\",\"turns\":1,\"use_llm\":false}"
+    },
+    {
+      "name": "turn_complete",
+      "ok": true,
+      "latency_s": 7.4170422769984725,
+      "status": 200,
+      "detail": "committed"
+    },
+    {
+      "name": "create_story",
+      "ok": true,
+      "latency_s": 0.17291759500039916,
+      "status": 201,
+      "detail": ""
+    },
+    {
+      "name": "get_story",
+      "ok": true,
+      "latency_s": 0.08940802700089989,
+      "status": 200,
+      "detail": ""
+    },
+    {
+      "name": "request_turn",
+      "ok": true,
+      "latency_s": 0.09301747999961663,
+      "status": 200,
+      "detail": "{\"accepted\":true,\"request_id\":\"1ee4df4c\",\"turns\":1,\"use_llm\":false}"
+    },
+    {
+      "name": "turn_complete",
+      "ok": true,
+      "latency_s": 7.389266538999436,
+      "status": 200,
+      "detail": "committed"
+    },
+    {
+      "name": "create_story",
+      "ok": true,
+      "latency_s": 0.16571647499949904,
+      "status": 201,
+      "detail": ""
+    },
+    {
+      "name": "get_story",
+      "ok": true,
+      "latency_s": 0.08430094599862059,
+      "status": 200,
+      "detail": ""
+    },
+    {
+      "name": "request_turn",
+      "ok": true,
+      "latency_s": 0.08365141499962192,
+      "status": 200,
+      "detail": "{\"accepted\":true,\"request_id\":\"416256ce\",\"turns\":1,\"use_llm\":false}"
+    },
+    {
+      "name": "turn_complete",
+      "ok": true,
+      "latency_s": 7.410509010000169,
+      "status": 200,
+      "detail": "committed"
+    },
+    {
+      "name": "create_story",
+      "ok": true,
+      "latency_s": 0.17181026199978078,
+      "status": 201,
+      "detail": ""
+    },
+    {
+      "name": "get_story",
+      "ok": true,
+      "latency_s": 0.08839538400025049,
+      "status": 200,
+      "detail": ""
+    },
+    {
+      "name": "request_turn",
+      "ok": true,
+      "latency_s": 0.09628934800093703,
+      "status": 200,
+      "detail": "{\"accepted\":true,\"request_id\":\"dcafe606\",\"turns\":1,\"use_llm\":false}"
+    },
+    {
+      "name": "turn_complete",
+      "ok": true,
+      "latency_s": 7.39287869600048,
+      "status": 200,
+      "detail": "committed"
+    },
+    {
+      "name": "create_story",
+      "ok": true,
+      "latency_s": 0.17331134999949427,
+      "status": 201,
+      "detail": ""
+    },
+    {
+      "name": "get_story",
+      "ok": true,
+      "latency_s": 0.08749586799967801,
+      "status": 200,
+      "detail": ""
+    },
+    {
+      "name": "request_turn",
+      "ok": true,
+      "latency_s": 0.08752981599900522,
+      "status": 200,
+      "detail": "{\"accepted\":true,\"request_id\":\"c6b9c81c\",\"turns\":1,\"use_llm\":false}"
+    },
+    {
+      "name": "turn_complete",
+      "ok": true,
+      "latency_s": 7.39305396799864,
+      "status": 200,
+      "detail": "committed"
+    },
+    {
+      "name": "create_story",
+      "ok": true,
+      "latency_s": 0.1707548099984706,
+      "status": 201,
+      "detail": ""
+    },
+    {
+      "name": "get_story",
+      "ok": true,
+      "latency_s": 0.08781824299876462,
+      "status": 200,
+      "detail": ""
+    },
+    {
+      "name": "request_turn",
+      "ok": true,
+      "latency_s": 0.0888172939994547,
+      "status": 200,
+      "detail": "{\"accepted\":true,\"request_id\":\"371c3740\",\"turns\":1,\"use_llm\":false}"
+    },
+    {
+      "name": "turn_complete",
+      "ok": true,
+      "latency_s": 7.399878754000383,
+      "status": 200,
+      "detail": "committed"
+    }
+  ]
+}

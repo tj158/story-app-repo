@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+eval/.venv/
+
+# Env and secrets — never commit keys
+.env
+.env.*
+*.pem
+*.p12
+*.key
+sa.json
+
+# Editor / OS
+.DS_Store
+**/.DS_Store
+*.swp
+
+# Local docker / test leftovers
+.docker/

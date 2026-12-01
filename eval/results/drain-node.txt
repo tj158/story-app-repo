@@ -1,0 +1,84 @@
+
+Pod placement before drain of gke-storytelling-agents-125e043b-l4jw:
+NAME                               READY   STATUS    RESTARTS   AGE     IP           NODE                                    NOMINATED NODE   READINESS GATES
+character-agent-79fb4ff4cb-h4h95   1/1     Running   0          79s     10.20.2.10   gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+critic-agent-c8f5c75b4-ph5ml       1/1     Running   0          43s     10.20.3.4    gke-storytelling-agents-125e043b-7rh8   <none>           <none>
+dialogue-agent-c7ffc98d8-s9nfj     1/1     Running   0          78s     10.20.0.30   gke-storytelling-agents-125e043b-l4jw   <none>           <none>
+etcd-0                             1/1     Running   0          6m53s   10.20.2.8    gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+etcd-1                             1/1     Running   0          8m52s   10.20.0.23   gke-storytelling-agents-125e043b-l4jw   <none>           <none>
+etcd-2                             1/1     Running   0          8m52s   10.20.1.17   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+gateway-5cdf8687dc-4bsj2           1/1     Running   0          5m26s   10.20.1.26   gke-storytelling-agents-125e043b-t29p   <none>           1/1
+gateway-5cdf8687dc-jdkxv           1/1     Running   0          5m39s   10.20.2.3    gke-storytelling-agents-125e043b-fs5k   <none>           1/1
+nats-d99c59f9c-w79h4               1/1     Running   0          7m1s    10.20.1.23   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+orchestrator-df9974bc5-4m9wf       1/1     Running   0          2m43s   10.20.1.28   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+orchestrator-df9974bc5-gr8mp       1/1     Running   0          5m26s   10.20.0.29   gke-storytelling-agents-125e043b-l4jw   <none>           <none>
+plot-agent-8c96fd5d4-s2n66         1/1     Running   0          4m40s   10.20.1.27   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+Draining gke-storytelling-agents-125e043b-l4jw...
+node/gke-storytelling-agents-125e043b-l4jw cordoned
+evicting pod storytelling/orchestrator-df9974bc5-gr8mp
+evicting pod kube-system/kube-dns-64b8477ddc-48djw
+evicting pod kube-system/l7-default-backend-578479d65c-lwbhk
+evicting pod kube-system/antrea-controller-horizontal-autoscaler-67d4d9dcf5-ndncr
+evicting pod kube-system/event-exporter-gke-8c9898664-zgvlx
+evicting pod kube-system/kube-dns-64b8477ddc-h9286
+evicting pod kube-system/filestore-lock-release-controller-9b8b84b4b-9fzgs
+evicting pod kube-system/kube-dns-autoscaler-55d6f99c8b-72vvg
+evicting pod kube-system/konnectivity-agent-574c57cb88-c5nx8
+evicting pod storytelling/dialogue-agent-c7ffc98d8-s9nfj
+evicting pod kube-system/konnectivity-agent-autoscaler-7ddf6f44d-9m8c9
+evicting pod kube-system/metrics-server-v1.36.0-7759b7f44d-qll55
+evicting pod storytelling/etcd-1
+pod/l7-default-backend-578479d65c-lwbhk evicted
+pod/kube-dns-autoscaler-55d6f99c8b-72vvg evicted
+pod/konnectivity-agent-autoscaler-7ddf6f44d-9m8c9 evicted
+pod/filestore-lock-release-controller-9b8b84b4b-9fzgs evicted
+pod/dialogue-agent-c7ffc98d8-s9nfj evicted
+pod/metrics-server-v1.36.0-7759b7f44d-qll55 evicted
+pod/orchestrator-df9974bc5-gr8mp evicted
+pod/antrea-controller-horizontal-autoscaler-67d4d9dcf5-ndncr evicted
+pod/kube-dns-64b8477ddc-48djw evicted
+pod/etcd-1 evicted
+pod/kube-dns-64b8477ddc-h9286 evicted
+pod/event-exporter-gke-8c9898664-zgvlx evicted
+pod/konnectivity-agent-574c57cb88-c5nx8 evicted
+node/gke-storytelling-agents-125e043b-l4jw drained
+Placement after drain:
+NAME                               READY   STATUS    RESTARTS   AGE     IP           NODE                                    NOMINATED NODE   READINESS GATES
+character-agent-79fb4ff4cb-h4h95   1/1     Running   0          114s    10.20.2.10   gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+critic-agent-c8f5c75b4-ph5ml       1/1     Running   0          78s     10.20.3.4    gke-storytelling-agents-125e043b-7rh8   <none>           <none>
+dialogue-agent-c7ffc98d8-5nhdz     1/1     Running   0          31s     10.20.2.14   gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+etcd-0                             1/1     Running   0          7m28s   10.20.2.8    gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+etcd-1                             0/1     Running   0          25s     10.20.3.11   gke-storytelling-agents-125e043b-7rh8   <none>           <none>
+etcd-2                             1/1     Running   0          9m27s   10.20.1.17   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+gateway-5cdf8687dc-4bsj2           1/1     Running   0          6m1s    10.20.1.26   gke-storytelling-agents-125e043b-t29p   <none>           1/1
+gateway-5cdf8687dc-jdkxv           1/1     Running   0          6m14s   10.20.2.3    gke-storytelling-agents-125e043b-fs5k   <none>           1/1
+nats-d99c59f9c-w79h4               1/1     Running   0          7m36s   10.20.1.23   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+orchestrator-df9974bc5-4m9wf       1/1     Running   0          3m18s   10.20.1.28   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+orchestrator-df9974bc5-qhmpl       1/1     Running   0          32s     10.20.3.6    gke-storytelling-agents-125e043b-7rh8   <none>           <none>
+plot-agent-8c96fd5d4-s2n66         1/1     Running   0          5m15s   10.20.1.27   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+Nodes:
+NAME                                    STATUS                     ROLES    AGE     VERSION
+gke-storytelling-agents-125e043b-7rh8   Ready                      <none>   5m35s   v1.36.4-gke.2377000
+gke-storytelling-agents-125e043b-fs5k   Ready                      <none>   7m45s   v1.36.4-gke.2377000
+gke-storytelling-agents-125e043b-l4jw   Ready,SchedulingDisabled   <none>   58m     v1.36.4-gke.2377000
+gke-storytelling-agents-125e043b-t29p   Ready                      <none>   46m     v1.36.4-gke.2377000
+Uncordoning gke-storytelling-agents-125e043b-l4jw...
+node/gke-storytelling-agents-125e043b-l4jw uncordoned
+Done. etcd should have kept quorum (PDB minAvailable=2).
+===== after uncordon =====
+NAME                               READY   STATUS    RESTARTS   AGE     IP           NODE                                    NOMINATED NODE   READINESS GATES
+character-agent-79fb4ff4cb-h4h95   1/1     Running   0          117s    10.20.2.10   gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+critic-agent-c8f5c75b4-ph5ml       1/1     Running   0          81s     10.20.3.4    gke-storytelling-agents-125e043b-7rh8   <none>           <none>
+dialogue-agent-c7ffc98d8-5nhdz     1/1     Running   0          34s     10.20.2.14   gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+etcd-0                             1/1     Running   0          7m31s   10.20.2.8    gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+etcd-1                             0/1     Running   0          28s     10.20.3.11   gke-storytelling-agents-125e043b-7rh8   <none>           <none>
+etcd-2                             1/1     Running   0          9m30s   10.20.1.17   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+gateway-5cdf8687dc-4bsj2           1/1     Running   0          6m4s    10.20.1.26   gke-storytelling-agents-125e043b-t29p   <none>           1/1
+gateway-5cdf8687dc-jdkxv           1/1     Running   0          6m17s   10.20.2.3    gke-storytelling-agents-125e043b-fs5k   <none>           1/1
+nats-d99c59f9c-w79h4               1/1     Running   0          7m39s   10.20.1.23   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+orchestrator-df9974bc5-4m9wf       1/1     Running   0          3m21s   10.20.1.28   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+orchestrator-df9974bc5-qhmpl       1/1     Running   0          35s     10.20.3.6    gke-storytelling-agents-125e043b-7rh8   <none>           <none>
+plot-agent-8c96fd5d4-s2n66         1/1     Running   0          5m18s   10.20.1.27   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+http://etcd-2.etcd:2379 is healthy: successfully committed proposal: took = 85.771878ms
+http://etcd-0.etcd:2379 is healthy: successfully committed proposal: took = 86.232698ms
+http://etcd-1.etcd:2379 is healthy: successfully committed proposal: took = 86.777608ms

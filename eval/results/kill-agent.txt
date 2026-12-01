@@ -1,0 +1,17 @@
+Deleting agent pod character-agent-79fb4ff4cb-fhzvm
+pod "character-agent-79fb4ff4cb-fhzvm" deleted from storytelling namespace
+NAME                               READY   STATUS    RESTARTS   AGE     IP           NODE                                    NOMINATED NODE   READINESS GATES
+character-agent-79fb4ff4cb-lr57r   0/1     Running   0          3s      10.20.1.29   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+critic-agent-c8f5c75b4-zz49t       1/1     Running   0          3m12s   10.20.0.28   gke-storytelling-agents-125e043b-l4jw   <none>           <none>
+dialogue-agent-c7ffc98d8-vdvmg     1/1     Running   0          3m12s   10.20.2.7    gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+plot-agent-8c96fd5d4-s2n66         1/1     Running   0          2m15s   10.20.1.27   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+Waiting for a replacement to become Ready...
+pod/character-agent-79fb4ff4cb-lr57r condition met
+pod/critic-agent-c8f5c75b4-zz49t condition met
+pod/dialogue-agent-c7ffc98d8-vdvmg condition met
+pod/plot-agent-8c96fd5d4-s2n66 condition met
+NAME                               READY   STATUS    RESTARTS   AGE     IP           NODE                                    NOMINATED NODE   READINESS GATES
+character-agent-79fb4ff4cb-lr57r   1/1     Running   0          9s      10.20.1.29   gke-storytelling-agents-125e043b-t29p   <none>           <none>
+critic-agent-c8f5c75b4-zz49t       1/1     Running   0          3m18s   10.20.0.28   gke-storytelling-agents-125e043b-l4jw   <none>           <none>
+dialogue-agent-c7ffc98d8-vdvmg     1/1     Running   0          3m18s   10.20.2.7    gke-storytelling-agents-125e043b-fs5k   <none>           <none>
+plot-agent-8c96fd5d4-s2n66         1/1     Running   0          2m21s   10.20.1.27   gke-storytelling-agents-125e043b-t29p   <none>           <none>

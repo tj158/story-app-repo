@@ -1,0 +1,12 @@
+===== load test with 1 agent replica(s) =====
+horizontalpodautoscaler.autoscaling "plot-agent" deleted from storytelling namespace
+horizontalpodautoscaler.autoscaling "character-agent" deleted from storytelling namespace
+horizontalpodautoscaler.autoscaling "dialogue-agent" deleted from storytelling namespace
+horizontalpodautoscaler.autoscaling "critic-agent" deleted from storytelling namespace
+deployment.apps/plot-agent scaled
+deployment.apps/character-agent scaled
+deployment.apps/dialogue-agent scaled
+deployment.apps/critic-agent scaled
+Waiting for agent pods...
+ready agent pods: 2 / 1
+ready agent pods: 1 / 1
