@@ -1,6 +1,16 @@
 const $ = (id) => document.getElementById(id);
 let currentId = null;
 let source = null;
+let lastRenderedSeq = 0;
+let workingRoles = new Set();
+let knownRoles = new Set(["plot", "character", "dialogue", "critic"]);
+
+const ROLE_NAMES = {
+  plot: "Plot",
+  character: "Character",
+  dialogue: "Dialogue",
+  critic: "Critic",
+};
 
 function showError(message) {
   const el = $("page-error");
@@ -61,6 +71,81 @@ function shortPod(name) {
   return String(name).split("-").slice(0, 2).join("-");
 }
 
+function friendlyRole(role) {
+  return ROLE_NAMES[role] || (role ? role[0].toUpperCase() + role.slice(1) : "A collaborator");
+}
+
+function padChapter(n) {
+  const num = Math.max(0, Number(n) || 0);
+  return String(num).padStart(2, "0");
+}
+
+function firstSentence(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return "";
+  const match = raw.match(/[.!?]["']?(?:\s|$)/);
+  if (!match) return raw;
+  return raw.slice(0, match.index + match[0].trim().length).trim();
+}
+
+function restAfterSentence(text, sentence) {
+  const raw = String(text || "").trim();
+  if (!sentence || !raw.startsWith(sentence)) {
+    const idx = raw.indexOf(sentence);
+    if (idx !== 0) return raw;
+  }
+  return raw.slice(sentence.length).trim();
+}
+
+function deriveTitle(meta) {
+  const title = (meta && meta.title ? String(meta.title) : "").trim();
+  if (title && !/^untitled story$/i.test(title)) return title;
+  const premise = (meta && meta.premise ? String(meta.premise) : "").trim();
+  if (!premise) return "Untitled story";
+  const words = firstSentence(premise).replace(/[.!?]$/, "").split(/\s+/).slice(0, 6);
+  return words.join(" ");
+}
+
+function deriveSubtitle(meta) {
+  const premise = (meta && meta.premise ? String(meta.premise).trim() : "");
+  if (premise) return premise;
+  const brief = meta && meta.constraints && (meta.constraints.goals || meta.constraints.notes);
+  return brief ? String(brief).trim() : "";
+}
+
+function deriveBeat(content, seq) {
+  const sentence = firstSentence(content).replace(/[.!?]$/, "").replace(/^["“]+|["”]+$/g, "");
+  if (!sentence) return `Chapter ${padChapter(seq)}`;
+  const words = sentence.split(/\s+/);
+  if (words.length <= 10) return sentence;
+  let n = 8;
+  while (n < words.length && /^(and|or|the|a|an|of|to|with)$/i.test(words[n - 1])) n += 1;
+  return words.slice(0, n).join(" ");
+}
+
+function setWorking(on, roles) {
+  const el = $("live-note");
+  el.classList.toggle("is-working", Boolean(on));
+  if (roles) {
+    workingRoles = new Set(roles);
+  } else if (on) {
+    workingRoles = new Set(["plot", "character", "dialogue", "critic"]);
+  } else {
+    workingRoles = new Set();
+  }
+  paintCollaborators();
+}
+
+function paintCollaborators() {
+  const list = $("collaborators");
+  if (!list) return;
+  for (const li of list.querySelectorAll("[data-role]")) {
+    const role = li.getAttribute("data-role");
+    li.classList.toggle("is-online", knownRoles.has(role));
+    li.classList.toggle("is-working", workingRoles.has(role));
+  }
+}
+
 async function refreshStatus() {
   try {
     const s = await api("/api/status");
@@ -70,11 +155,13 @@ async function refreshStatus() {
       $("st-leader").textContent = "No orchestrator leader just now.";
     }
     const agents = s.agents || [];
+    knownRoles = new Set(agents.map((a) => a.role).filter(Boolean));
     if (!agents.length) {
       $("st-agents").textContent = "No agents are online yet.";
     } else {
       $("st-agents").textContent = `${agents.length} agent${agents.length === 1 ? " is" : "s are"} online: ${roleList(agents)}.`;
     }
+    paintCollaborators();
     const used = Number(s.llm.daily_successes ?? s.llm.daily_count ?? 0);
     const cap = Number(s.llm.daily_cap ?? 0);
     const left = Math.max(cap - used, 0);
@@ -107,7 +194,7 @@ async function refreshList(selectId) {
   for (const s of stories) {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = s.title || "Untitled story";
+    b.textContent = deriveTitle(s) || "Untitled story";
     b.className = s.id === (selectId || currentId) ? "active" : "";
     b.addEventListener("click", () => openStory(s.id));
     nav.appendChild(b);
@@ -118,44 +205,110 @@ function showComposer(show) {
   $("composer").classList.toggle("hidden", !show);
   $("workspace").classList.toggle("hidden", show);
   $("story-actions").classList.toggle("hidden", show);
+  $("composer-heading").classList.toggle("hidden", !show);
   $("next-turn").disabled = show;
 }
 
 function statusLine(meta) {
   const turns = meta.turn_count || 0;
-  const turnText = turns === 1 ? "The story is just beginning" : `${turns} turns so far`;
-  let state = "The story is waiting for the next turn.";
-  if (meta.status === "generating") state = "The agents are working on a turn.";
-  else if (meta.status === "error") state = meta.last_error ? `Something went wrong: ${meta.last_error}` : "The last turn ran into a problem.";
-  else if (turns === 0) state = "No turns have been written yet.";
-  return `${turnText}. ${state}`;
+  if (meta.status === "generating") return "In progress";
+  if (meta.status === "error") {
+    return meta.last_error
+      ? `Something went wrong: ${meta.last_error}`
+      : "The last turn ran into a problem.";
+  }
+  if (turns === 0) return "Ready to begin";
+  if (turns === 1) return "The story is just beginning.";
+  return "In progress";
 }
 
-function renderStory(snap) {
+function voteNotes(entry) {
+  const votes = entry.votes || [];
+  if (!votes.length && !entry.analysis) return "";
+  const lines = [];
+  if (entry.analysis) {
+    lines.push(`${friendlyRole(entry.role)} wrote this turn. ${entry.analysis}`);
+  } else {
+    lines.push(`${friendlyRole(entry.role)} wrote this turn.`);
+  }
+  for (const vote of votes) {
+    const who = friendlyRole(vote.evaluator_role);
+    const why = (vote.rationale || "").trim();
+    if (why) lines.push(`${who}: ${why}`);
+    else lines.push(`${who} reviewed this turn.`);
+  }
+  return lines.join("\n");
+}
+
+function debugScoreText(entries) {
+  if (!entries.length) return "";
+  return entries.map((e) => {
+    const votes = (e.votes || [])
+      .map((v) => `${v.evaluator_role} ${Number(v.score).toFixed(1)}`)
+      .join(", ");
+    const base = `Turn ${e.seq} (${e.role}) scored ${Number(e.score).toFixed(1)}`;
+    return votes ? `${base} — ${votes}` : base;
+  }).join("\n");
+}
+
+function renderStory(snap, opts = {}) {
   const m = snap.meta;
-  $("story-title").textContent = m.title || "Untitled story";
+  const turns = m.turn_count || (snap.entries || []).length || 0;
+  $("story-title").textContent = deriveTitle(m);
   $("story-meta").textContent = statusLine(m);
+  const subtitle = deriveSubtitle(m);
+  const sub = $("story-subtitle");
+  sub.textContent = subtitle;
+  sub.classList.toggle("hidden", !subtitle);
+  const chapter = turns > 0 ? turns : 1;
+  $("story-kicker").textContent = turns > 0
+    ? `Your story · Chapter ${padChapter(chapter)}`
+    : "Your story";
+  if (m.status !== "generating") setWorking(false);
+
   const form = $("constraints-form");
   for (const key of ["goals", "style", "tone", "banned", "notes"]) {
     form.elements[key].value = (m.constraints && m.constraints[key]) || "";
   }
+
   const list = $("entries");
   list.innerHTML = "";
   const entries = snap.entries || [];
   $("entries-empty").classList.toggle("hidden", entries.length > 0);
+  const animateFrom = opts.animateNew ? lastRenderedSeq : Infinity;
   for (const e of entries) {
     const li = document.createElement("li");
+    if (e.seq > animateFrom) li.className = "just-arrived";
+    const body = (e.content || "").trim();
+    const opening = firstSentence(body);
+    const remainder = restAfterSentence(body, opening);
     li.innerHTML = `
-      <header>
-        <span><span class="role">${e.role}</span> wrote turn ${e.seq}</span>
-        <span>score ${Number(e.score).toFixed(1)}</span>
-      </header>
+      <p class="chapter-label">Chapter ${padChapter(e.seq)}</p>
+      <h3 class="chapter-title"></h3>
+      <p class="epigraph"></p>
       <p class="content"></p>
-      <p class="analysis"></p>`;
-    li.querySelector(".content").textContent = e.content;
-    li.querySelector(".analysis").textContent = e.analysis ? "Why they wrote this: " + e.analysis : "";
+      <p class="credit"></p>
+      <details class="how-written">
+        <summary>How this turn was written</summary>
+        <p class="notes"></p>
+      </details>`;
+    li.querySelector(".chapter-title").textContent = deriveBeat(body, e.seq);
+    const epi = li.querySelector(".epigraph");
+    const content = li.querySelector(".content");
+    if (remainder) {
+      epi.textContent = opening;
+      content.textContent = remainder;
+    } else {
+      epi.remove();
+      content.textContent = body;
+    }
+    li.querySelector(".credit").textContent = `A contribution from ${friendlyRole(e.role)}`;
+    li.querySelector(".notes").textContent = voteNotes(e);
     list.appendChild(li);
   }
+  lastRenderedSeq = entries.reduce((max, e) => Math.max(max, Number(e.seq) || 0), 0);
+  const scores = $("debug-scores");
+  if (scores) scores.textContent = debugScoreText(entries);
 }
 
 function listen(id) {
@@ -166,31 +319,39 @@ function listen(id) {
     if (msg.type === "snapshot") {
       renderStory(msg.payload);
     } else if (msg.type === "committed") {
-      $("live-note").textContent = "A new turn just went in.";
-      api(`/api/stories/${id}`).then(renderStory);
+      $("live-note").textContent = "A new chapter just went in.";
+      setWorking(false);
+      api(`/api/stories/${id}`).then((snap) => renderStory(snap, { animateNew: true }));
     } else if (msg.type === "constraints") {
-      $("live-note").textContent = "The brief was updated. The next turn will use it.";
+      $("live-note").textContent = "The next turn will follow this direction.";
+      setWorking(false);
       api(`/api/stories/${id}`).then(renderStory);
     } else if (msg.type === "error") {
       $("live-note").textContent = "That turn didn't finish. You can try again.";
+      setWorking(false);
       api(`/api/stories/${id}`).then(renderStory);
     } else if (msg.type === "turn_started") {
-      $("live-note").textContent = "The agents are talking it over...";
+      $("live-note").textContent = "The collaborators are talking it over";
+      setWorking(true);
       api(`/api/stories/${id}`).then(renderStory);
     } else if (msg.type === "proposals") {
       const roles = (msg.payload && msg.payload.roles) || [];
       $("live-note").textContent = roles.length
-        ? `Ideas are in from ${roles.join(", ")}. They're scoring each other's work now.`
-        : "The agents have sent their ideas. They're scoring each other's work now.";
+        ? `Ideas are in from ${roles.map(friendlyRole).join(", ")}. They're scoring each other's work now`
+        : "The collaborators have sent their ideas. They're scoring each other's work now";
+      setWorking(true, roles.length ? roles : undefined);
     }
   };
   source.onerror = () => {
-    $("live-note").textContent = "Lost the live connection. Trying again...";
+    $("live-note").textContent = "Lost the live connection. Trying again";
+    setWorking(true);
   };
 }
 
 async function openStory(id) {
   currentId = id;
+  lastRenderedSeq = 0;
+  setWorking(false);
   showComposer(false);
   try {
     const snap = await api(`/api/stories/${id}`);
@@ -206,11 +367,13 @@ async function openStory(id) {
 
 $("new-story-btn").addEventListener("click", () => {
   currentId = null;
+  lastRenderedSeq = 0;
   if (source) { source.close(); source = null; }
-  $("story-title").textContent = "Start a new story";
-  $("story-meta").textContent = "Give the agents a premise and they will take it from there.";
+  $("composer-title").textContent = "A new story";
+  $("composer-lead").textContent = "Give the collaborators a premise and they will take it from there.";
   $("next-turn").disabled = true;
   $("live-note").textContent = "";
+  setWorking(false);
   showError("");
   showComposer(true);
   refreshList(null);
@@ -251,7 +414,7 @@ $("constraints-form").addEventListener("submit", async (ev) => {
       method: "PATCH",
       body: JSON.stringify(Object.fromEntries(fd.entries())),
     });
-    $("live-note").textContent = "Saved. The next turn will use these notes.";
+    $("live-note").textContent = "The next turn will follow this direction.";
     showError("");
   } catch (err) {
     showError(friendlyError(err));
@@ -262,8 +425,9 @@ $("next-turn").addEventListener("click", async () => {
   if (!currentId) return;
   $("next-turn").disabled = true;
   $("live-note").textContent = $("use-llm").checked
-    ? "The agents are talking it over, and Gemini is helping with the wording..."
-    : "The agents are talking it over...";
+    ? "The collaborators are talking it over, and Gemini is helping with the wording"
+    : "The collaborators are talking it over";
+  setWorking(true);
   try {
     await api(`/api/stories/${currentId}/turns`, {
       method: "POST",
@@ -272,6 +436,7 @@ $("next-turn").addEventListener("click", async () => {
     showError("");
   } catch (err) {
     $("live-note").textContent = "";
+    setWorking(false);
     showError(friendlyError(err));
   } finally {
     $("next-turn").disabled = false;

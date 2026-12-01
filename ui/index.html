@@ -3,41 +3,54 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Storytelling</title>
+  <title>My Writing Studio</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
-        <h1>Storytelling</h1>
-        <p>Four agents write a story together, one turn at a time.</p>
+        <h1>My Writing Studio</h1>
+        <p>Four collaborators write a story with you, one chapter at a time.</p>
       </div>
 
-      <button type="button" class="btn-secondary" id="new-story-btn">Start a new story</button>
+      <button type="button" class="btn-secondary" id="new-story-btn">New story</button>
 
-      <h2 class="list-heading">Your stories</h2>
-      <nav id="story-list" class="story-list" aria-label="Your stories"></nav>
-      <p id="story-list-empty" class="empty-hint">No stories yet. Start one when you're ready.</p>
+      <h2 class="list-heading">Recent stories</h2>
+      <nav id="story-list" class="story-list" aria-label="Recent stories"></nav>
+      <p id="story-list-empty" class="empty-hint">No recent stories yet. Start one when you're ready.</p>
 
-      <section class="status-panel" aria-label="Cluster status">
-        <h2>Your creative team</h2>
-        <p id="st-leader">Looking up who is leading...</p>
-        <p id="st-agents">Checking which agents are online...</p>
-        <p id="st-llm">Checking today's Gemini limit...</p>
+      <section class="collaborators" aria-label="Writing collaborators">
+        <h2>Writing collaborators</h2>
+        <ul id="collaborators" class="collaborator-list">
+          <li data-role="plot">Plot</li>
+          <li data-role="character">Character</li>
+          <li data-role="dialogue">Dialogue</li>
+          <li data-role="critic">Critic</li>
+        </ul>
       </section>
+
+      <details class="debug-panel" id="debug-panel">
+        <summary>Developer details</summary>
+        <div class="debug-body">
+          <p id="st-leader">Looking up who is leading...</p>
+          <p id="st-agents">Checking which agents are online...</p>
+          <p id="st-llm">Checking today's Gemini limit...</p>
+          <div id="debug-scores"></div>
+        </div>
+      </details>
     </aside>
 
     <main>
       <header class="page-head">
-        <div>
-          <h2 id="story-title">Start a new story</h2>
-          <p class="meta" id="story-meta">Give the agents a premise and they will take it from there.</p>
+        <div id="composer-heading">
+          <h2 id="composer-title">A new story</h2>
+          <p class="meta" id="composer-lead">Give the collaborators a premise and they will take it from there.</p>
         </div>
         <div class="actions" id="story-actions">
           <label class="toggle" for="use-llm">
             <input type="checkbox" id="use-llm" />
-            Write with Gemini
+            Let Gemini help with the wording
           </label>
           <button type="button" class="btn-primary" id="next-turn" disabled>Where should the story go?</button>
         </div>
@@ -45,7 +58,7 @@
 
       <p id="page-error" class="error-banner hidden" role="alert"></p>
 
-      <section id="composer" class="card">
+      <section id="composer" class="composer">
         <p class="intro">Write a short premise, and add a few notes if you want to steer the tone or avoid something.</p>
         <label>Title
           <input id="c-title" placeholder="The late survey" />
@@ -67,24 +80,34 @@
             <input id="c-banned" placeholder="Graphic violence" />
           </label>
         </div>
-        <button type="button" class="btn-primary" id="create-btn">Create story</button>
+        <button type="button" class="btn-primary" id="create-btn">Begin this story</button>
       </section>
 
       <section id="workspace" class="workspace hidden">
-        <form id="constraints-form" class="card">
-          <h3>Shape your story</h3>
-          <p class="intro">The agents re-read these notes before each turn, so you can steer the story as it goes.</p>
-          <div class="grid">
-            <label>What should happen? <input name="goals" /></label>
-            <label>Style <input name="style" /></label>
-            <label>Tone <input name="tone" /></label>
-            <label>Please don't include <input name="banned" /></label>
-          </div>
-          <label>Anything else to consider? <input name="notes" /></label>
-          <button type="submit" class="btn-secondary">Update story direction</button>
-        </form>
+        <header class="manuscript-head">
+          <p class="kicker" id="story-kicker">Your story</p>
+          <p class="progress" id="story-meta"></p>
+          <h2 id="story-title">Untitled story</h2>
+          <p class="subtitle" id="story-subtitle"></p>
+        </header>
+
+        <details class="direction-wrap">
+          <summary>Shape your story</summary>
+          <form id="constraints-form" class="direction">
+            <p class="intro">The collaborators re-read these notes before each turn, so you can steer the story as it goes.</p>
+            <div class="grid">
+              <label>What should happen? <input name="goals" /></label>
+              <label>Style <input name="style" /></label>
+              <label>Tone <input name="tone" /></label>
+              <label>Please don't include <input name="banned" /></label>
+            </div>
+            <label>Anything else to consider? <input name="notes" /></label>
+            <button type="submit" class="btn-secondary">Update story direction</button>
+          </form>
+        </details>
+
         <ol id="entries" class="entries"></ol>
-        <p id="entries-empty" class="empty-hint hidden">Nothing on the page yet. Press "Where should the story go?" and the agents will write the first turn.</p>
+        <p id="entries-empty" class="empty-hint hidden">Nothing on the page yet. Press "Where should the story go?" and the collaborators will write the first chapter.</p>
         <p id="live-note" class="live-note" aria-live="polite"></p>
       </section>
     </main>
