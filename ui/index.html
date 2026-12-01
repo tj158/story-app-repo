@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Distributed Storytelling Application (Group 720)</title>
-  <link rel="stylesheet" href="/static/styles.css?v=15" />
+  <link rel="stylesheet" href="/static/styles.css?v=16" />
 </head>
 <body>
   <div class="layout">
@@ -76,10 +76,10 @@
             <input id="c-style" placeholder="Plain, observational" />
           </label>
           <label>Mood of the story
-            <input id="c-tone" placeholder="Calm, a bit dry" />
+            <input id="c-tone" placeholder="Calm" />
           </label>
           <label>Things to avoid
-            <input id="c-banned" placeholder="Graphic violence" />
+            <input id="c-banned" placeholder="Violence" />
           </label>
         </div>
         <button type="button" class="btn-primary" id="create-btn">Begin this story</button>
@@ -100,8 +100,8 @@
             <div class="grid">
               <label>What do you want to happen? <input name="goals" /></label>
               <label>Writing style <input name="style" /></label>
-              <label>Mood of the story <input name="tone" /></label>
-              <label>Things to avoid <input name="banned" /></label>
+              <label>Mood of the story <input name="tone" placeholder="Calm" /></label>
+              <label>Things to avoid <input name="banned" placeholder="Violence" /></label>
             </div>
             <label>Additional ideas <input name="notes" /></label>
             <button type="submit" class="btn-secondary">Update story direction</button>
@@ -114,6 +114,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/app.js?v=15"></script>
+  <script src="/static/app.js?v=16"></script>
 </body>
 </html>

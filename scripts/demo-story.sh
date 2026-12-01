@@ -14,7 +14,7 @@ echo "Using gateway $BASE  (use_llm=$USE_LLM)"
 curl -sS -X POST "$BASE/api/stories" -H 'Content-Type: application/json' -d '{
   "title": "The late survey",
   "premise": "Two coastal surveyors discover that the shoreline they mapped yesterday has moved inland overnight, and a third set of footprints follows theirs.",
-  "constraints": {"goals": "Keep the ending hopeful", "style": "Quiet literary realism", "tone": "Wry, unhurried", "banned": "Graphic violence"}
+  "constraints": {"goals": "Keep the ending hopeful", "style": "Quiet literary realism", "tone": "Wry, unhurried", "banned": "Violence"}
 }' | tee /tmp/story-created.json
 echo
 ID="$(python3 -c 'import json; print(json.load(open("/tmp/story-created.json"))["id"])')"
@@ -38,7 +38,7 @@ curl -sS -X PATCH "$BASE/api/stories/${ID}/constraints" -H 'Content-Type: applic
   "goals": "The footprints belong to a colleague trying to warn them, not a threat",
   "style": "Quiet literary realism",
   "tone": "Wry, unhurried",
-  "banned": "Graphic violence",
+  "banned": "Violence",
   "notes": "Reveal the colleague by the end of the next turn"
 }' >/tmp/story-constraints.json
 echo "Updated the brief after turn 1."
