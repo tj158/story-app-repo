@@ -1,12 +1,3 @@
-"""Role-specialised agents that propose and peer-evaluate story turns.
-
-Each process has AGENT_ROLE in {plot, character, dialogue, critic}.
-Plot, character and dialogue propose story text. The critic only reviews
-and votes. Scaled replicas of the same role share a NATS queue group, so
-extra pods auto-join and share work without a central registry (they also
-write an etcd heartbeat so the UI can show who is alive and on which
-node).
-"""
 
 from __future__ import annotations
 

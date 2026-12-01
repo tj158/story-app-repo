@@ -1,5 +1,3 @@
-# Local mock-LLM stack for development. This is not the production layout
-# (that is applied from story-infra-repo). The gateway UI is at :8080.
 services:
   etcd:
     image: quay.io/coreos/etcd:v3.5.21

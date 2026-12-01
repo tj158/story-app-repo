@@ -1,10 +1,3 @@
-"""Gemini client (AI Studio or Vertex) with a mock mode and hard caps.
-
-Real calls only happen when a turn sets use_llm=true, the backend is not
-mock, MOCK_LLM is not forced, and today's successful-call counter is under
-LLM_DAILY_CAP. RPM limiting is cluster-wide via etcd so four agent pods
-cannot together exceed the free-tier rate.
-"""
 
 from __future__ import annotations
 

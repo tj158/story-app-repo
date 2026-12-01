@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Build comparison charts from loadtest JSON files."""
 
 from __future__ import annotations
 

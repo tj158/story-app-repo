@@ -1,4 +1,3 @@
-"""Web front door: the UI and a small API. Story state lives in etcd, so any replica can answer."""
 
 from __future__ import annotations
 

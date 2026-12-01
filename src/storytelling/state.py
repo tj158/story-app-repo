@@ -1,9 +1,3 @@
-"""Story state on a 3-member etcd cluster.
-
-Each commit is a compare-and-swap on a per-story version key. If two
-writers ever raced, only one would succeed and the other would re-read.
-That is the strong-consistency (CP) choice for the narrative log.
-"""
 
 from __future__ import annotations
 

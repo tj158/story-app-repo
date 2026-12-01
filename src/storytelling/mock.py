@@ -1,9 +1,3 @@
-"""Stand-in story text used when Gemini is off or has hit its cap.
-
-This is plain Python, not an agent framework. Templates are filled with the
-story's own title, premise, brief and last passage, and the template is
-picked from the story id and turn number so the same wording does not repeat.
-"""
 
 from __future__ import annotations
 

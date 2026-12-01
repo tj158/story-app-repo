@@ -1,4 +1,4 @@
-===== drain gke-storytelling-agents-125e043b-l4jw =====
+
 Pod placement before drain of gke-storytelling-agents-125e043b-l4jw:
 NAME                               READY   STATUS    RESTARTS   AGE     IP           NODE                                    NOMINATED NODE   READINESS GATES
 character-agent-79fb4ff4cb-h4h95   1/1     Running   0          79s     10.20.2.10   gke-storytelling-agents-125e043b-fs5k   <none>           <none>

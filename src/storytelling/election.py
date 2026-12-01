@@ -1,9 +1,3 @@
-"""Leader election on an etcd lease.
-
-Only the orchestrator leader runs the propose → vote → CAS-commit loop.
-Followers keep a live lease campaign so failover is automatic when the
-leader pod dies or its lease expires.
-"""
 
 from __future__ import annotations
 

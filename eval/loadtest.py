@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Concurrent-user load test against the gateway (MOCK turns only)."""
-
 from __future__ import annotations
 
 import argparse

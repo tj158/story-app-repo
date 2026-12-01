@@ -1,13 +1,3 @@
-"""Orchestrator: only the etcd-elected leader commits turns.
-
-Flow for each requested turn:
-  1. Read the latest story snapshot from etcd (linearizable).
-  2. Ask the writing roles (plot, character, dialogue) to propose (NATS, queue groups).
-  3. Ask every role, including the critic, to evaluate those proposals.
-  4. Resolve conflicts (weighted scores, critic veto). The critic never wins a turn.
-  5. CAS-commit the winner onto the versioned etcd log.
-  6. Publish a story event so the UI and other users see the same state.
-"""
 
 from __future__ import annotations
 

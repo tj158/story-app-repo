@@ -1,4 +1,3 @@
-"""NATS messaging: proposals, evaluations, commands, and UI events."""
 
 from __future__ import annotations
 

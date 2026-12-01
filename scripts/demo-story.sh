@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Create a short story and generate one or two turns, optionally with Gemini.
-# Point this at any running gateway, local or deployed:
 #   export GATEWAY_URL=http://127.0.0.1:8080
 #   ./scripts/demo-story.sh false
 set -euo pipefail
@@ -37,7 +35,6 @@ for i in $(seq 1 60); do
   sleep 3
 done
 
-# Mid-story constraint change after turn 1 is safely committed.
 curl -sS -X PATCH "$BASE/api/stories/${ID}/constraints" -H 'Content-Type: application/json' -d '{
   "goals": "The footprints belong to a colleague trying to warn them, not a threat",
   "style": "Quiet literary realism",
