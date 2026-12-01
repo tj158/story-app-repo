@@ -201,6 +201,27 @@ async function refreshList(selectId) {
   }
 }
 
+
+const DEFAULT_STORY = {
+  title: "The Missing Survey Report",
+  premise: "Six university students are working together on a group project involving a land survey. Two surveyors were assigned to complete the survey, but the work is running late. One surveyor has submitted their information, while the other needs to update their survey details. As the deadline approaches, the group must coordinate, resolve the missing information and complete the project on time.",
+  goals: "",
+  style: "Natural and realistic",
+  tone: "Suspenseful, collaborative and occasionally humorous",
+  banned: "Unrealistic events, excessive drama and overly complicated language.",
+  notes: "Give all six students distinct personalities and responsibilities. Show the pressure of the deadline, communication between the two surveyors, disagreements within the group and how the students eventually resolve the problem.",
+};
+
+function fillComposerDefaults() {
+  $("c-title").value = DEFAULT_STORY.title;
+  $("c-premise").value = DEFAULT_STORY.premise;
+  $("c-goals").value = DEFAULT_STORY.goals;
+  $("c-style").value = DEFAULT_STORY.style;
+  $("c-tone").value = DEFAULT_STORY.tone;
+  $("c-banned").value = DEFAULT_STORY.banned;
+  $("c-notes").value = DEFAULT_STORY.notes;
+}
+
 function showComposer(show) {
   $("composer").classList.toggle("hidden", !show);
   $("workspace").classList.toggle("hidden", show);
@@ -375,6 +396,7 @@ $("new-story-btn").addEventListener("click", () => {
   $("live-note").textContent = "";
   setWorking(false);
   showError("");
+  fillComposerDefaults();
   showComposer(true);
   refreshList(null);
 });
@@ -394,11 +416,12 @@ $("create-btn").addEventListener("click", async () => {
         premise,
         constraints: {
           goals: $("c-goals").value, style: $("c-style").value,
-          tone: $("c-tone").value, banned: $("c-banned").value, notes: "",
+          tone: $("c-tone").value, banned: $("c-banned").value, notes: $("c-notes").value,
         },
       }),
     });
     showError("");
+    fillComposerDefaults();
     await openStory(created.id);
   } catch (err) {
     showError(friendlyError(err));

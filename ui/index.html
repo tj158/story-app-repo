@@ -61,25 +61,28 @@
       <section id="composer" class="composer">
         <p class="intro">Write a short story idea, and add a few details if you want to steer the mood or avoid something.</p>
         <label>Title
-          <input id="c-title" placeholder="The late survey" />
+          <input id="c-title" placeholder="The late survey" value="The Missing Survey Report" />
         </label>
         <label>Story idea
-          <textarea id="c-premise" rows="4" placeholder="Two surveyors walk a coastline that isn't where they left it yesterday."></textarea>
+          <textarea id="c-premise" rows="6" placeholder="Two surveyors walk a coastline that isn't where they left it yesterday.">Six university students are working together on a group project involving a land survey. Two surveyors were assigned to complete the survey, but the work is running late. One surveyor has submitted their information, while the other needs to update their survey details. As the deadline approaches, the group must coordinate, resolve the missing information and complete the project on time.</textarea>
         </label>
         <div class="grid">
           <label>What do you want to happen?
             <input id="c-goals" placeholder="Keep the ending hopeful" />
           </label>
           <label>Writing style
-            <input id="c-style" placeholder="Plain, observational" />
+            <input id="c-style" placeholder="Plain, observational" value="Natural and realistic" />
           </label>
           <label>Mood of the story
-            <input id="c-tone" placeholder="Calm, a bit dry" />
+            <input id="c-tone" placeholder="Calm, a bit dry" value="Suspenseful, collaborative and occasionally humorous" />
           </label>
           <label>Things to avoid
-            <input id="c-banned" placeholder="Graphic violence" />
+            <input id="c-banned" placeholder="Graphic violence" value="Unrealistic events, excessive drama and overly complicated language." />
           </label>
         </div>
+        <label>Additional ideas
+          <textarea id="c-notes" rows="4" placeholder="Anything the collaborators should keep in mind.">Give all six students distinct personalities and responsibilities. Show the pressure of the deadline, communication between the two surveyors, disagreements within the group and how the students eventually resolve the problem.</textarea>
+        </label>
         <button type="button" class="btn-primary" id="create-btn">Begin this story</button>
       </section>
 
